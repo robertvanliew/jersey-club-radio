@@ -36,7 +36,7 @@ export function BestSongs() {
     <article className="max-w-3xl mx-auto w-full pb-10 flex flex-col gap-5">
       <header className="p-5 md:p-7" style={CARD_STYLE}>
         <h1 className="text-2xl md:text-4xl font-black text-white leading-tight">{p.heading}</h1>
-        <p className="text-xs text-[#7B6F90] mt-2">By <a href="https://robertvanliew.com" target="_blank" rel="author noopener" className="text-[#C080FF] hover:text-white">Robert Van Liew</a> · Last updated {fmtDate(p.updated)} · {songCount()} songs</p>
+        <p className="text-xs text-[#8F82A8] mt-2">By <a href="https://robertvanliew.com" target="_blank" rel="author noopener" className="text-[#C080FF] hover:text-white">Robert Van Liew</a> · Last updated {fmtDate(p.updated)} · {songCount()} songs</p>
         <p className="text-sm md:text-base text-[#D9D0E8] leading-relaxed mt-4">{p.answer}</p>
         <nav className="flex flex-wrap gap-2 mt-4" aria-label="Eras">
           {p.eras.map((e, i) => <a key={e.name} href={`#era-${i + 1}`} className="text-xs font-semibold px-3 py-1.5 rounded-full text-[#C77DFF] hover:text-white" style={{ border: '1px solid rgba(157,0,255,0.3)' }}>{e.name}</a>)}
@@ -45,7 +45,7 @@ export function BestSongs() {
 
       {p.eras.map((e, i) => (
         <section key={e.name} id={`era-${i + 1}`} className="p-5 md:p-7 scroll-mt-4" style={CARD_STYLE}>
-          <h2 className="text-lg md:text-xl font-black text-white">{e.name} <span className="text-sm font-semibold text-[#7B6F90]">({e.years})</span></h2>
+          <h2 className="text-lg md:text-xl font-black text-white">{e.name} <span className="text-sm font-semibold text-[#8F82A8]">({e.years})</span></h2>
           <p className="text-sm text-[#A99DBF] leading-relaxed mt-2">{e.intro}</p>
           <ol className="flex flex-col gap-4 mt-5">
             {(e.songs as Song[]).map(s => {
@@ -58,9 +58,9 @@ export function BestSongs() {
                     </button>
                   ) : <span className="w-8 shrink-0" aria-hidden />}
                   <div className="min-w-0">
-                    <p className="text-sm md:text-base text-white"><strong>{s.title}</strong> <span className="text-[#C9BFDB]">· {s.artist}</span>{s.year && <span className="text-[#7B6F90]"> · {s.year}</span>}</p>
-                    {s.producer && <p className="text-xs text-[#7B6F90]">prod. {s.producer}</p>}
-                    <p className="text-sm text-[#A99DBF] leading-relaxed mt-1">{s.why} <span className="text-xs">{s.sources.map((u, k) => <a key={u} href={u} target="_blank" rel="noopener" className="text-[#7B6F90] hover:text-white underline underline-offset-2">{k ? ', ' : '('}{sourceLabel(u)}</a>)})</span></p>
+                    <p className="text-sm md:text-base text-white"><strong>{s.title}</strong> <span className="text-[#C9BFDB]">· {s.artist}</span>{s.year && <span className="text-[#8F82A8]"> · {s.year}</span>}</p>
+                    {s.producer && <p className="text-xs text-[#8F82A8]">prod. {s.producer}</p>}
+                    <p className="text-sm text-[#A99DBF] leading-relaxed mt-1">{s.why} <span className="text-xs">{s.sources.map((u, k) => <a key={u} href={u} target="_blank" rel="noopener" className="text-[#8F82A8] hover:text-white underline underline-offset-2">{k ? ', ' : '('}{sourceLabel(u)}</a>)})</span></p>
                   </div>
                 </li>
               );

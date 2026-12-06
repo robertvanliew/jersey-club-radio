@@ -342,7 +342,7 @@ export function Spades() {
       <div className="max-w-5xl mx-auto">
         {/* Header */}
         <div className="flex items-center gap-4 mb-5">
-          <Link to="/games" className="text-[#7B6F90] hover:text-white transition-colors"><ArrowLeft className="w-5 h-5" /></Link>
+          <Link to="/games" className="text-[#8F82A8] hover:text-white transition-colors"><ArrowLeft className="w-5 h-5" /></Link>
           <div>
             <h1 className="text-xl font-black text-white">♠️ SPADES</h1>
             <p className="text-[#5B4F70] text-xs">{isBossMode ? `Beat ${room?.bossName ?? 'the Boss'} 3 hands in a row → merch discount` : 'You + Partner vs Opponents · First to 500'}</p>
@@ -377,7 +377,7 @@ export function Spades() {
                     ))}
                   </div>
                   <button onClick={() => { setIsBossMode(false); setPhase('matching'); }}
-                    className="px-8 py-3 rounded-xl font-black text-white transition-all hover:scale-[1.02]"
+                    className="px-8 py-3 rounded-xl font-black text-white transition hover:scale-[1.02]"
                     style={{ background: 'linear-gradient(135deg, #9D00FF, #FF0080)', boxShadow: '0 0 20px #9D00FF60' }}>
                     FIND A TABLE →
                   </button>
@@ -395,10 +395,10 @@ export function Spades() {
                       <div className="text-4xl mb-2">👑</div>
                       <h3 className="text-xl font-black text-white mb-1">{weeklyBoss.name}</h3>
                       <p className="text-xs text-[#FF8888] mb-1 italic">"{weeklyBoss.tagline}"</p>
-                      <p className="text-[#7B6F90] text-xs mb-1">Jersey vs. The Machine</p>
+                      <p className="text-[#8F82A8] text-xs mb-1">Jersey vs. The Machine</p>
                       <p className="text-[#5B4F70] text-[10px] mb-4">Win 3 consecutive hands → unlock a unique merch discount code</p>
                       <button onClick={() => { setIsBossMode(true); setPhase('matching'); }}
-                        className="px-8 py-3 rounded-xl font-black text-white transition-all hover:scale-[1.02]"
+                        className="px-8 py-3 rounded-xl font-black text-white transition hover:scale-[1.02]"
                         style={{ background: 'linear-gradient(135deg, #FF4444, #CC0000)', boxShadow: '0 0 20px #FF444460' }}>
                         CHALLENGE THE BOSS →
                       </button>
@@ -419,7 +419,7 @@ export function Spades() {
                     <div className="px-4 py-3 rounded-xl mb-4 inline-block" style={{ background: '#1a3a00', border: '1px solid #00FF88' }}>
                       <p className="text-xs text-[#4ADE80] mb-1">Your Merch Discount Code:</p>
                       <p className="text-2xl font-black text-[#00FF88] font-mono">{bossVictory.discount}</p>
-                      <p className="text-[10px] text-[#3B2F50] mt-1">Valid at jerseyclub247.com/shop</p>
+                      <p className="text-[10px] text-[#3B2F50] mt-1">Use it on the Merch page</p>
                     </div>
                   </>
                 ) : (
@@ -427,7 +427,7 @@ export function Spades() {
                     <p className="text-4xl font-black mb-2" style={{ color: scores[0] >= 500 ? '#00FF88' : '#FF4444' }}>
                       {scores[0] >= 500 ? '🏆 YOUR TEAM WINS!' : '💀 GAME OVER'}
                     </p>
-                    <p className="text-[#7B6F90] text-sm">Final: You {scores[0]} — Opponents {scores[1]}</p>
+                    <p className="text-[#8F82A8] text-sm">Final: You {scores[0]} — Opponents {scores[1]}</p>
                   </>
                 )}
                 <p className="text-[#5B4F70] text-xs mb-5">{hotStreak > 0 ? `🔥 ${hotStreak}-win streak` : ''}</p>
@@ -571,7 +571,7 @@ export function Spades() {
                       const valid = validCards.has(card.id);
                       return (
                         <button key={card.id} onClick={() => valid && playCard(card, 0)} disabled={!valid}
-                          className={`transition-all duration-150 ${valid ? 'hover:-translate-y-2 hover:scale-105 cursor-pointer' : 'opacity-30 cursor-not-allowed'}`}>
+                          className={`transition duration-150 ${valid ? 'hover:-translate-y-2 hover:scale-105 cursor-pointer' : 'opacity-30 cursor-not-allowed'}`}>
                           <SmallCard card={card} />
                         </button>
                       );
@@ -627,7 +627,7 @@ export function Spades() {
                 ...(isBossMode ? [{ label: 'Boss Progress', value: `${bossConsecWins}/3`, color: '#FF4444' }] : []),
               ].map(({ label, value, color }) => (
                 <div key={label} className="flex justify-between py-1.5 border-b border-[#0F0022] last:border-0">
-                  <span className="text-xs text-[#7B6F90]">{label}</span>
+                  <span className="text-xs text-[#8F82A8]">{label}</span>
                   <span className="text-xs font-bold font-mono" style={{ color: (color as string) || '#C084FC' }}>{value}</span>
                 </div>
               ))}
@@ -647,11 +647,11 @@ export function Spades() {
             )}
 
             <Leaderboard profile={profile} />
-            <a href="https://jerseyclub247.com/shop" target="_blank" rel="noreferrer"
-              className="flex items-center gap-2 justify-center w-full py-3 rounded-xl font-bold text-sm text-white transition-all hover:scale-[1.02]"
+            <Link to="/merch"
+              className="flex items-center gap-2 justify-center w-full py-3 rounded-xl font-bold text-sm text-white transition hover:scale-[1.02]"
               style={{ background: 'linear-gradient(135deg, #2a0060, #1a003a)', border: '1px solid #9D00FF40' }}>
               <Shirt className="w-4 h-4 text-[#9D00FF]" />Shop the Look
-            </a>
+            </Link>
           </div>
         </div>
       </div>

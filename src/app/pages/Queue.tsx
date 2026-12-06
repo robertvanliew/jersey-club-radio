@@ -23,7 +23,7 @@ export function Queue() {
         </div>
         <button
           onClick={toggleShuffle}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
             isShuffle
               ? 'text-[#9D00FF] border-[#9D00FF]/60 bg-[#9D00FF]/10'
               : 'text-[#5B4F70] border-[#2A0060] hover:text-white'
@@ -71,7 +71,7 @@ export function Queue() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={togglePlay}
-                  className="w-9 h-9 rounded-full flex items-center justify-center transition-all"
+                  className="w-9 h-9 rounded-full flex items-center justify-center transition"
                   style={{ background: 'linear-gradient(135deg, #9D00FF, #FF0080)' }}
                 >
                   {isPlaying ? <span className="text-white text-xs">⏸</span> : <Play className="w-4 h-4 text-white" />}

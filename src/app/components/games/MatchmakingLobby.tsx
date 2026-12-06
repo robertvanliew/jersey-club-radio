@@ -277,7 +277,7 @@ export function MatchmakingLobby({ guestId, guestName, onRoomReady, onCancel, is
               <p className="text-sm font-bold" style={{ color: '#FF4444' }}>
                 {room.bossName ?? 'The Newark Machine'}
               </p>
-              <p className="text-xs text-[#7B6F90] mt-1">Defeat the Boss 3 hands in a row for a merch discount</p>
+              <p className="text-xs text-[#8F82A8] mt-1">Defeat the Boss 3 hands in a row for a merch discount</p>
             </>
           ) : (
             <>

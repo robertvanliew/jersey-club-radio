@@ -62,7 +62,7 @@ export function Crate() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
         <GoldVinylRecord is24k={false} size={80} spinning />
-        <p className="text-[#7B6F90] text-sm">Loading your crate…</p>
+        <p className="text-[#8F82A8] text-sm">Loading your crate…</p>
       </div>
     );
   }
@@ -152,7 +152,7 @@ export function Crate() {
                 {!is24k && (
                   <button
                     onClick={openPaywall}
-                    className="px-5 py-2.5 rounded-xl font-black text-sm transition-all hover:scale-[1.03] active:scale-[0.97]"
+                    className="px-5 py-2.5 rounded-xl font-black text-sm transition hover:scale-[1.03] active:scale-[0.97]"
                     style={{ background: 'linear-gradient(135deg,#bf953f,#fcf6ba)', color: '#2a1000', boxShadow: '0 0 16px rgba(191,149,63,0.4)' }}
                   >
                     ⭐ GO 24K — $7.99
@@ -201,7 +201,7 @@ export function Crate() {
                 return (
                   <motion.div
                     key={item.videoId}
-                    className={`group relative rounded-2xl overflow-hidden cursor-pointer transition-all duration-300 hover:-translate-y-1 ${isActive ? 'ring-2 ring-[#C084FC]' : ''}`}
+                    className={`group relative rounded-2xl overflow-hidden cursor-pointer transition duration-300 hover:-translate-y-1 ${isActive ? 'ring-2 ring-[#C084FC]' : ''}`}
                     style={{
                       background: 'linear-gradient(135deg, #0F0022 0%, #160035 100%)',
                       boxShadow: isActive
@@ -268,7 +268,7 @@ export function Crate() {
                         <p className={`text-sm font-bold truncate uppercase ${isActive ? 'text-[#C084FC]' : 'text-white'}`} style={isActive && is24k ? { color: '#fcf6ba' } : {}}>
                           {formatTrackTitle(item.title, item.channelTitle)}
                         </p>
-                        <p className="text-xs text-[#7B6F90] truncate">{formatArtistName(item.channelTitle)}</p>
+                        <p className="text-xs text-[#8F82A8] truncate">{formatArtistName(item.channelTitle)}</p>
                       </div>
                       <button
                         onClick={e => { e.stopPropagation(); removeFromCrate(item.videoId); }}
@@ -295,12 +295,12 @@ export function Crate() {
           >
             <GoldVinylRecord is24k size={64} spinning className="mx-auto mb-4" />
             <h3 className="text-xl font-black text-white mb-2">Upgrade to 24K Gold</h3>
-            <p className="text-[#7B6F90] text-sm mb-4 max-w-xs mx-auto">
+            <p className="text-[#8F82A8] text-sm mb-4 max-w-xs mx-auto">
               Unlimited saves, gold vinyl on every record, shimmer animations & your secret recovery key.
             </p>
             <button
               onClick={openPaywall}
-              className="px-6 py-3 rounded-2xl font-black text-sm transition-all hover:scale-[1.03] active:scale-[0.97]"
+              className="px-6 py-3 rounded-2xl font-black text-sm transition hover:scale-[1.03] active:scale-[0.97]"
               style={{ background: 'linear-gradient(135deg,#bf953f,#fcf6ba)', color: '#2a1000', boxShadow: '0 0 20px rgba(191,149,63,0.4)' }}
             >
               ⭐ GO 24K GOLD — $7.99

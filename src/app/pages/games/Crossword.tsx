@@ -260,7 +260,7 @@ export function Crossword() {
       <div className="min-h-[calc(100vh-96px)] flex items-center justify-center" style={{ background: '#06000F' }}>
         <div className="text-center">
           <div className="w-8 h-8 border-2 border-[#9D00FF] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-[#7B6F90] text-sm">Generating today's puzzle…</p>
+          <p className="text-[#8F82A8] text-sm">Generating today's puzzle…</p>
         </div>
       </div>
     );
@@ -289,7 +289,7 @@ export function Crossword() {
 
         {/* ── Header ─────────────────────────────────────────────────────────── */}
         <div className="flex items-center gap-3 mb-3 flex-wrap">
-          <Link to="/games" className="text-[#7B6F90] hover:text-white transition-colors flex-shrink-0">
+          <Link to="/games" className="text-[#8F82A8] hover:text-white transition-colors flex-shrink-0">
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div className="flex-1 min-w-0">
@@ -342,7 +342,7 @@ export function Crossword() {
                   ].map(item => (
                     <div key={item.title} className="p-3 rounded-lg" style={{ background: '#0a0018' }}>
                       <p className="text-[#9D00FF] font-bold mb-1">{item.title}</p>
-                      <p className="text-[#7B6F90]">{item.body}</p>
+                      <p className="text-[#8F82A8]">{item.body}</p>
                     </div>
                   ))}
                 </div>
@@ -367,7 +367,7 @@ export function Crossword() {
               const done = themeKeys.some(k => history[k]?.solved);
               return (
                 <button key={t.id} onClick={() => switchTheme(i)}
-                  className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold whitespace-nowrap transition-all flex items-center gap-1 ${
+                  className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold whitespace-nowrap transition flex items-center gap-1 ${
                     isCur ? 'text-white shadow-lg' : done ? 'text-[#00FF88]' : 'text-[#5B4F70] hover:text-white'
                   }`}
                   style={{
@@ -524,7 +524,7 @@ export function Crossword() {
                 {Object.entries(CAT_COLORS).map(([cat, color]) => (
                   <div key={cat} className="flex items-center gap-1.5">
                     <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: color }} />
-                    <span className="capitalize text-[#7B6F90]">{cat}</span>
+                    <span className="capitalize text-[#8F82A8]">{cat}</span>
                   </div>
                 ))}
               </div>
@@ -544,11 +544,11 @@ export function Crossword() {
 
             <Leaderboard profile={profile} />
 
-            <a href="https://jerseyclub247.com/shop" target="_blank" rel="noreferrer"
+            <Link to="/merch"
               className="flex items-center gap-2 justify-center w-full py-3 rounded-xl font-bold text-sm text-white hover:scale-[1.02] transition-transform"
               style={{ background: 'linear-gradient(135deg,#2a0060,#1a003a)', border: '1px solid #9D00FF40' }}>
               <Shirt className="w-4 h-4 text-[#9D00FF]" />Shop the Look
-            </a>
+            </Link>
           </div>
         </div>
       </div>

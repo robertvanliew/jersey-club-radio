@@ -65,13 +65,13 @@ export const TrackCard = React.memo(function TrackCard({ track, trackList, index
     return (
       <div
         onClick={handlePlay}
-        className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer group transition-all duration-200 ${isActive
+        className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer group transition duration-200 ${isActive
           ? 'bg-[#1a003a] border border-[#9D00FF]/60'
           : 'bg-[#0F0022] border border-[#2A0060]/50 hover:border-[#9D00FF]/40 hover:bg-[#150030]'
           }`}
       >
         {index !== undefined && (
-          <span className={`text-sm w-5 text-center font-mono ${isActive ? 'text-[#9D00FF]' : 'text-[#7B6F90]'}`}>
+          <span className={`text-sm w-5 text-center font-mono ${isActive ? 'text-[#9D00FF]' : 'text-[#8F82A8]'}`}>
             {isActive && isPlaying ? '\u25B6' : index + 1}
           </span>
         )}
@@ -88,7 +88,7 @@ export const TrackCard = React.memo(function TrackCard({ track, trackList, index
           )}
         </div>
         <div className="flex-1 min-w-0">
-          <p className={`text-sm font-semibold truncate max-w-[calc(100vw-190px)] md:max-w-none ${isActive ? 'text-[#9D00FF]' : 'text-[#E0D8F0]'}`}>
+          <p className={`text-sm font-semibold truncate max-w-[calc(100vw-190px)] md:max-w-none ${isActive ? 'text-[#C084FC]' : 'text-[#E0D8F0]'}`}>
             {formatTrackTitle(track.snippet.title, track.snippet.channelTitle)}
           </p>
           <p className="text-xs text-[#b8b0cc] font-medium truncate max-w-[calc(100vw-190px)] md:max-w-none">{formatArtistName(track.snippet.channelTitle)}</p>
@@ -97,7 +97,7 @@ export const TrackCard = React.memo(function TrackCard({ track, trackList, index
         <button
           onClick={handleCrate}
           title={inCrate ? 'Remove from crate' : 'Save to crate'}
-          className="flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center transition-all hover:scale-110 active:scale-95"
+          className="flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center transition hover:scale-110 active:scale-95"
           style={{ background: inCrate ? (is24k ? 'rgba(191,149,63,0.15)' : 'rgba(157,0,255,0.15)') : 'transparent' }}
         >
           <GoldVinylRecord
@@ -112,7 +112,7 @@ export const TrackCard = React.memo(function TrackCard({ track, trackList, index
 
   return (
     <div
-      className={`group relative rounded-2xl overflow-hidden cursor-pointer transition-all duration-300 hover:-translate-y-1 ${isActive
+      className={`group relative rounded-2xl overflow-hidden cursor-pointer transition duration-300 hover:-translate-y-1 ${isActive
         ? 'ring-2 ring-[#9D00FF] shadow-[0_0_20px_rgba(157,0,255,0.4)]'
         : 'hover:shadow-[0_0_20px_rgba(157,0,255,0.2)]'
         }`}
@@ -141,7 +141,7 @@ export const TrackCard = React.memo(function TrackCard({ track, trackList, index
         <button
           onClick={handleCrate}
           title={inCrate ? 'Remove from crate' : 'Save to crate'}
-          className="absolute top-2 left-2 w-7 h-7 rounded-lg flex items-center justify-center transition-all hover:scale-110 active:scale-95 opacity-0 group-hover:opacity-100"
+          className="absolute top-2 left-2 w-7 h-7 rounded-lg flex items-center justify-center transition hover:scale-110 active:scale-95 opacity-0 group-hover:opacity-100"
           style={{
             background: inCrate ? (is24k ? 'rgba(191,149,63,0.25)' : 'rgba(157,0,255,0.25)') : 'rgba(0,0,0,0.5)',
             border: `1px solid ${inCrate ? (is24k ? 'rgba(191,149,63,0.5)' : 'rgba(157,0,255,0.5)') : 'rgba(255,255,255,0.1)'}`,

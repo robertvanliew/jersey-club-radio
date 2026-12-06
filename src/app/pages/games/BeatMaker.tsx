@@ -896,7 +896,7 @@ export function BeatMaker() {
         <div className="rounded-2xl p-4 mb-4 flex flex-wrap items-center gap-4"
           style={{ background: '#0D001E', border: '1px solid #1a0040' }}>
           <button onClick={() => playing ? stopSequencer() : startSequencer()}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-white text-sm transition-all hover:scale-[1.02]"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-white text-sm transition hover:scale-[1.02]"
             style={{
               background: playing
                 ? 'linear-gradient(135deg, #FF0080, #FF4444)'
@@ -920,7 +920,7 @@ export function BeatMaker() {
             <span className="text-sm font-mono font-bold text-[#FF0080] w-8">{swing}%</span>
           </div>
           <button onClick={clearGrid}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#5B4F70] hover:text-white hover:bg-[#1a003a] transition-all"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#5B4F70] hover:text-white hover:bg-[#1a003a] transition"
             style={{ border: '1px solid #1a0040' }}>
             <Trash2 className="w-3.5 h-3.5" /> Clear
           </button>
@@ -932,7 +932,7 @@ export function BeatMaker() {
               { key: 'rapid', label: 'Rapid Fire' },
             ].map(p => (
               <button key={p.key} onClick={() => loadPreset(p.key)}
-                className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold text-[#9D00FF] hover:bg-[#9D00FF]/10 transition-all"
+                className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold text-[#9D00FF] hover:bg-[#9D00FF]/10 transition"
                 style={{ border: '1px solid #9D00FF30' }}>
                 {p.label}
               </button>
@@ -1015,7 +1015,7 @@ export function BeatMaker() {
                       <button
                         key={vp.id}
                         onClick={() => selectVocal(vp.id)}
-                        className="rounded-xl p-3 text-left transition-all hover:scale-[1.02]"
+                        className="rounded-xl p-3 text-left transition hover:scale-[1.02]"
                         style={{
                           background: active
                             ? 'linear-gradient(135deg, #F9731630, #F9731610)'
@@ -1075,7 +1075,7 @@ export function BeatMaker() {
                   return (
                     <button key={col}
                       onClick={() => toggleCell(row, col)}
-                      className="flex-1 min-w-[22px] h-5 md:h-6 rounded-sm transition-all"
+                      className="flex-1 min-w-[22px] h-5 md:h-6 rounded-sm transition"
                       style={{
                         background: active
                           ? isCurrent ? sound.color : sound.color + '80'
@@ -1111,9 +1111,9 @@ export function BeatMaker() {
           style={{ background: '#0a0018', border: '1px solid #1a003030' }}>
           <span className="text-base">💡</span>
           <div className="text-[11px] text-[#5B4F70] leading-relaxed">
-            <strong className="text-[#7B6F90]">Jersey Club Beat Tips:</strong> Start with a kick on beats 1 & 3, snare on 2 & 4, then layer rapid hi-hats on every 16th note. Add bed squeaks for that signature Jersey bounce. Use the <strong className="text-[#F97316]">vocal selector</strong> (tap the arrow on the VOCAL pad) to pick from 8 different vocal chops!
+            <strong className="text-[#8F82A8]">Jersey Club Beat Tips:</strong> Start with a kick on beats 1 & 3, snare on 2 & 4, then layer rapid hi-hats on every 16th note. Add bed squeaks for that signature Jersey bounce. Use the <strong className="text-[#F97316]">vocal selector</strong> (tap the arrow on the VOCAL pad) to pick from 8 different vocal chops!
             <br />
-            <strong className="text-[#7B6F90]">Keys:</strong> Q W E R A S D F Z X C V B N M , — <strong className="text-[#7B6F90]">Space</strong> to play/stop
+            <strong className="text-[#8F82A8]">Keys:</strong> Q W E R A S D F Z X C V B N M , — <strong className="text-[#8F82A8]">Space</strong> to play/stop
           </div>
         </div>
       </div>

@@ -39,7 +39,7 @@ export function GuidePage() {
     <article className="max-w-3xl mx-auto w-full pb-10 flex flex-col gap-5">
       <header className="p-5 md:p-7" style={CARD_STYLE}>
         <h1 className="text-2xl md:text-4xl font-black text-white leading-tight">{g.heading}</h1>
-        <p className="text-xs text-[#7B6F90] mt-2">
+        <p className="text-xs text-[#9B8FB0] mt-2">
           By <a href="https://robertvanliew.com" target="_blank" rel="author noopener" className="text-[#C080FF] hover:text-white">Robert Van Liew</a> · Last updated {fmtDate(g.updated)}
         </p>
         <p className="text-sm md:text-base text-[#D9D0E8] leading-relaxed mt-4">{g.answer}</p>
@@ -55,7 +55,7 @@ export function GuidePage() {
         <section className="p-5 md:p-6" style={CARD_STYLE} aria-label="Quick facts">
           <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2.5 text-sm">
             {g.facts.map(([k, v]) => (
-              <div key={k} className="contents"><dt className="text-[#7B6F90] font-semibold">{k}</dt><dd className="text-white">{v}</dd></div>
+              <div key={k} className="contents"><dt className="text-[#8F82A8] font-semibold">{k}</dt><dd className="text-white">{v}</dd></div>
             ))}
           </dl>
         </section>
@@ -70,7 +70,7 @@ export function GuidePage() {
             <tbody>
               {g.table.rows.map(r => (
                 <tr key={r[0]} className="border-b border-white/5 last:border-0">
-                  <th scope="row" className="text-left text-[#7B6F90] font-semibold p-2 align-top">{r[0]}</th>
+                  <th scope="row" className="text-left text-[#8F82A8] font-semibold p-2 align-top">{r[0]}</th>
                   {r.slice(1).map((c, i) => <td key={i} className="text-[#D9D0E8] p-2 align-top">{c}</td>)}
                 </tr>
               ))}
@@ -98,7 +98,7 @@ export function GuidePage() {
       </section>
 
       <footer className="p-5 md:p-6 text-sm" style={CARD_STYLE}>
-        <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-[#7B6F90] mb-2">Sources</h2>
+        <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-[#8F82A8] mb-2">Sources</h2>
         <ul className="flex flex-col gap-1">
           {g.sources.map(s => <li key={s.url}><a href={s.url} target="_blank" rel="noopener" className="text-[#C77DFF] hover:text-white">{s.name}</a></li>)}
         </ul>

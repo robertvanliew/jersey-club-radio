@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -9,27 +9,30 @@ const BANNER_KEY       = 'jcr-consent-dismissed'; // sessionStorage, set when us
 export function ConsentBanner() {
   const [visible, setVisible] = useState(false);
 
-  useEffect(() => {
-    // Already dismissed this session → stay hidden
-    if (sessionStorage.getItem(BANNER_KEY)) return;
+  const { pathname } = useLocation();
 
-    // Poll until the TermsPricingDrawer has been accepted, then show the banner
+  useEffect(() => {
+    // Already dismissed this session → stay hidden (storage can throw when blocked)
+    try { if (sessionStorage.getItem(BANNER_KEY)) return; } catch { }
+
+    // On the station (/) the Terms drawer opens first: wait until it has been accepted.
+    // Everywhere else the drawer stays shut, so show the banner after a short pause.
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const interval = setInterval(() => {
       let termsSeen = false;
       try { termsSeen = !!localStorage.getItem(TERMS_SEEN_KEY); } catch { }
-      if (termsSeen) {
+      if (termsSeen || pathname !== '/') {
         clearInterval(interval);
-        // Small extra delay so it feels like a natural follow-up
-        setTimeout(() => setVisible(true), 600);
+        timer = setTimeout(() => setVisible(true), termsSeen ? 600 : 2500);
       }
     }, 400);
 
-    return () => clearInterval(interval);
-  }, []);
+    return () => { clearInterval(interval); clearTimeout(timer); };
+  }, [pathname]);
 
   const dismiss = () => {
     setVisible(false);
-    sessionStorage.setItem(BANNER_KEY, 'true');
+    try { sessionStorage.setItem(BANNER_KEY, 'true'); } catch { }
   };
 
   return (
@@ -92,10 +95,10 @@ export function ConsentBanner() {
             {/* Dismiss × */}
             <button
               onClick={dismiss}
-              className="absolute top-1/2 -translate-y-1/2 right-3 md:right-4 flex items-center justify-center w-6 h-6 rounded-full text-[#7B6F90] hover:text-white transition-all duration-200 hover:bg-white/[0.08] group"
+              className="absolute top-1/2 -translate-y-1/2 right-3 md:right-4 flex items-center justify-center w-6 h-6 rounded-full text-[#8F82A8] hover:text-white transition duration-200 hover:bg-white/[0.08] group"
               aria-label="Dismiss consent banner"
             >
-              <X className="w-3.5 h-3.5 transition-all duration-200" style={{ color: '#fcf6ba', filter: 'drop-shadow(0 0 4px rgba(191,149,63,0.8))' }} />
+              <X className="w-3.5 h-3.5 transition duration-200" style={{ color: '#fcf6ba', filter: 'drop-shadow(0 0 4px rgba(191,149,63,0.8))' }} />
             </button>
           </div>
         </motion.div>

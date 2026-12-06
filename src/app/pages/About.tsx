@@ -50,7 +50,7 @@ function PageHeader() {
                 </div>
                 <Link
                     to="/"
-                    className="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-[#C084FC] border border-[#9D00FF]/20 hover:bg-[#9D00FF]/10 transition-all"
+                    className="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-[#C084FC] border border-[#9D00FF]/20 hover:bg-[#9D00FF]/10 transition"
                 >
                     <ArrowLeft className="w-3.5 h-3.5" />
                     BACK TO RADIO
@@ -145,7 +145,7 @@ function Hero() {
             </div>
 
             <motion.p
-                className="mt-6 text-sm md:text-[15px] text-[#7B6F90] max-w-[460px] leading-relaxed"
+                className="mt-6 text-sm md:text-[15px] text-[#8F82A8] max-w-[460px] leading-relaxed"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.6, delay: 0.35 }}
@@ -269,7 +269,7 @@ function OriginSection() {
                 {TRAITS.map((t, i) => (
                     <motion.div
                         key={t.label}
-                        className="rounded-xl p-4 border transition-all"
+                        className="rounded-xl p-4 border transition"
                         style={{
                             background: 'rgba(157, 0, 255, 0.04)',
                             borderColor: 'rgba(157, 0, 255, 0.13)',
@@ -291,7 +291,7 @@ function OriginSection() {
                             />
                             <div>
                                 <p className="text-sm font-bold text-white mb-0.5">{t.label}</p>
-                                <p className="text-xs text-[#7B6F90]">{t.desc}</p>
+                                <p className="text-xs text-[#8F82A8]">{t.desc}</p>
                             </div>
                         </div>
                     </motion.div>
@@ -410,7 +410,7 @@ function FeaturesGrid() {
                                 <Icon className="w-4 h-4" style={{ color: f.accent }} />
                             </div>
                             <p className="font-bold text-white text-sm mb-1">{f.label}</p>
-                            <p className="text-xs text-[#7B6F90] leading-relaxed">{f.desc}</p>
+                            <p className="text-xs text-[#8F82A8] leading-relaxed">{f.desc}</p>
                         </motion.div>
                     );
                 })}
@@ -588,7 +588,7 @@ function CTABlock() {
             >
                 READY TO TUNE IN?
             </h2>
-            <p className="text-sm text-[#7B6F90] mb-9 relative z-10">
+            <p className="text-sm text-[#8F82A8] mb-9 relative z-10">
                 No signup. No cost. Just Jersey Club, 24/7.
             </p>
             <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.97 }} className="relative z-10 inline-block">

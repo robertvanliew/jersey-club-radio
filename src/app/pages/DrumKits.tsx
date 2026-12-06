@@ -17,7 +17,7 @@ export function DrumKits() {
     <article className="max-w-3xl mx-auto w-full pb-10 flex flex-col gap-5">
       <header className="p-5 md:p-7" style={CARD_STYLE}>
         <h1 className="text-2xl md:text-4xl font-black text-white leading-tight">{p.heading}</h1>
-        <p className="text-xs text-[#7B6F90] mt-2">By <a href="https://robertvanliew.com" target="_blank" rel="author noopener" className="text-[#C080FF] hover:text-white">Robert Van Liew</a> · Links and licenses checked {fmtDate(p.checked)}</p>
+        <p className="text-xs text-[#8F82A8] mt-2">By <a href="https://robertvanliew.com" target="_blank" rel="author noopener" className="text-[#C080FF] hover:text-white">Robert Van Liew</a> · Links and licenses checked {fmtDate(p.checked)}</p>
         <p className="text-sm md:text-base text-[#D9D0E8] leading-relaxed mt-4">{p.answer}</p>
       </header>
 
@@ -40,7 +40,7 @@ export function DrumKits() {
                 <a href={k.url} target="_blank" rel="noopener nofollow" className="text-sm md:text-base font-bold text-[#C77DFF] hover:text-white inline-flex items-center gap-1.5">
                   {k.name} <ExternalLink className="w-3.5 h-3.5" />
                 </a>
-                <p className="text-xs text-[#7B6F90] mt-0.5">by {k.creator} · {k.price}</p>
+                <p className="text-xs text-[#8F82A8] mt-0.5">by {k.creator} · {k.price}</p>
                 <p className="text-sm text-[#C9BFDB] leading-relaxed mt-1">{k.contents}</p>
                 <p className="text-xs text-[#A99DBF] mt-1"><span className="font-semibold text-white">License:</span> {k.license}</p>
               </li>

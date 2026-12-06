@@ -47,7 +47,7 @@ export function HotPage() {
           <Flame className="w-5 h-5 text-[#FF0080]" /> Rising Now
         </h1>
         <p className="text-sm text-[#E0AAFF] font-semibold">Jersey Club Chart · Week of {formatWeek(chart.week)}</p>
-        <p className="text-xs text-[#7B6F90] mt-1">This week's hottest new Jersey club tracks, hand-picked by Jersey Club Radio, with the evidence for why each one is rising.</p>
+        <p className="text-xs text-[#8F82A8] mt-1">This week's hottest new Jersey club tracks, hand-picked by Jersey Club Radio, with the evidence for why each one is rising.</p>
       </header>
       <WeekNav newer={newer} older={older} />
       <div className="p-3 md:p-4" style={CARD_STYLE}>
@@ -75,7 +75,7 @@ export function HotArchivePage() {
     <Shell>
       <header className="p-4" style={CARD_STYLE}>
         <h1 className="text-xl md:text-2xl font-black text-white">Rising Now Archive</h1>
-        <p className="text-xs text-[#7B6F90]">Every weekly Jersey club chart, newest first.</p>
+        <p className="text-xs text-[#8F82A8]">Every weekly Jersey club chart, newest first.</p>
         <Link to="/producers" className={`${linkCls} mt-2`}>Every producer who has charted <ChevronRight className="w-3.5 h-3.5" /></Link>
       </header>
       <ol className="flex flex-col gap-2 list-none p-0 m-0">
@@ -113,7 +113,7 @@ export function ProducerPage() {
   return (
     <Shell>
       <header className="p-4" style={CARD_STYLE}>
-        <p className="text-[11px] font-bold tracking-widest text-[#7B6F90] uppercase">Producer</p>
+        <p className="text-[11px] font-bold tracking-widest text-[#8F82A8] uppercase">Producer</p>
         <h1 className="text-xl md:text-2xl font-black text-white">{history.name}</h1>
         <p className="text-xs text-[#9B8FB0]">{history.tracks.length} track{history.tracks.length === 1 ? '' : 's'} on the Rising Now chart</p>
       </header>
@@ -147,7 +147,7 @@ export function ProducersIndexPage() {
   return (
     <Shell>
       <header className="p-4" style={CARD_STYLE}>
-        <p className="text-[11px] font-bold tracking-widest text-[#7B6F90] uppercase">Rising Now</p>
+        <p className="text-[11px] font-bold tracking-widest text-[#8F82A8] uppercase">Rising Now</p>
         <h1 className="text-xl md:text-2xl font-black text-white">Jersey Club Producers</h1>
         <p className="text-xs text-[#9B8FB0]">Every producer behind a track on the weekly Rising Now chart: {producers.length} so far.</p>
       </header>

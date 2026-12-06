@@ -455,7 +455,7 @@ export function Chat() {
                       setShowOnlinePanel(false);
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all hover:scale-105"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition hover:scale-105"
                   style={{
                     background: u.guestId === guestId
                       ? 'linear-gradient(135deg, #9D00FF40, #FF008040)'
@@ -653,7 +653,7 @@ export function Chat() {
                   <button
                     key={gif.id}
                     onClick={() => sendGif(gif)}
-                    className="rounded-lg overflow-hidden hover:ring-2 hover:ring-[#9D00FF] transition-all hover:scale-[1.02] active:scale-95"
+                    className="rounded-lg overflow-hidden hover:ring-2 hover:ring-[#9D00FF] transition hover:scale-[1.02] active:scale-95"
                   >
                     <img
                       src={gif.preview}
@@ -759,7 +759,7 @@ export function Chat() {
           <button
             type="button"
             onClick={() => { setShowGifPicker(!showGifPicker); setShowMentionPicker(false); }}
-            className={`px-3 py-3 rounded-xl font-bold text-xs transition-all border ${
+            className={`px-3 py-3 rounded-xl font-bold text-xs transition border ${
               showGifPicker
                 ? 'border-[#9D00FF] text-[#9D00FF] bg-[#9D00FF]/10'
                 : 'border-[#1a0040] text-[#5B4F70] hover:text-[#C084FC] hover:border-[#9D00FF]/50'
@@ -783,7 +783,7 @@ export function Chat() {
           <button
             type="submit"
             disabled={!input.trim() || isSending || !joined}
-            className="px-5 py-3 rounded-xl font-semibold text-sm text-white flex items-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-[0_0_16px_rgba(157,0,255,0.4)]"
+            className="px-5 py-3 rounded-xl font-semibold text-sm text-white flex items-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-[0_0_16px_rgba(157,0,255,0.4)]"
             style={{ background: 'linear-gradient(135deg, #9D00FF, #FF0080)' }}
           >
             <Send className="w-4 h-4" />

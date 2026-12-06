@@ -411,7 +411,7 @@ export function FireRankNumber({ rank }: { rank: 1 | 2 | 3 }) {
             }}
         >
             {/* Fire canvas — behind the number */}
-            <canvas
+            <canvas aria-hidden="true"
                 ref={canvasRef}
                 style={{
                     position: 'absolute',

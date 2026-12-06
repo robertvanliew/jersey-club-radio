@@ -184,7 +184,7 @@ export function FlashSale({ visible, onDismiss }: Props) {
                   </span>
                 </div>
                 <button onClick={onDismiss}
-                  className="w-6 h-6 rounded-full flex items-center justify-center transition-all hover:scale-110"
+                  className="w-6 h-6 rounded-full flex items-center justify-center transition hover:scale-110"
                   style={{ background: '#1a0040', color: '#7B6F90' }}
                   aria-label="Dismiss">
                   <X className="w-3 h-3" />
@@ -248,7 +248,7 @@ export function FlashSale({ visible, onDismiss }: Props) {
                       key={cw.label}
                       onClick={() => setColorIdx(i)}
                       title={cw.label}
-                      className="rounded-full transition-all hover:scale-110"
+                      className="rounded-full transition hover:scale-110"
                       style={{
                         width: i === colorIdx ? 18 : 13,
                         height: i === colorIdx ? 18 : 13,
@@ -276,7 +276,7 @@ export function FlashSale({ visible, onDismiss }: Props) {
                   style={{ textShadow: '0 0 12px #C084FC30' }}>
                   {copy.headline}
                 </p>
-                <p className="text-[#7B6F90] text-[11px] mb-2.5 leading-relaxed">{copy.sub}</p>
+                <p className="text-[#8F82A8] text-[11px] mb-2.5 leading-relaxed">{copy.sub}</p>
 
                 {/* ── PRICE BLOCK ────────────────────────────────────────────────── */}
                 <motion.div
@@ -406,7 +406,7 @@ export function FlashSale({ visible, onDismiss }: Props) {
                   target="_blank"
                   rel="noreferrer"
                   onClick={onDismiss}
-                  className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl font-black text-white text-sm transition-all hover:scale-[1.02] hover:brightness-110"
+                  className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl font-black text-white text-sm transition hover:scale-[1.02] hover:brightness-110"
                   style={{
                     background: urgent
                       ? 'linear-gradient(135deg, #FF2D55, #CC0033)'

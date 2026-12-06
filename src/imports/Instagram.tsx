@@ -4,7 +4,7 @@ function Frame() {
   return (
     <div className="absolute left-0 size-[1080px] top-0">
       <div className="absolute inset-[-5.46%_-62.04%_-76.76%_-6.67%]">
-        <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 1822 1968">
+        <svg aria-hidden="true" className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 1822 1968">
           <g filter="url(#filter0_ddddd_229_27)" id="Frame 1">
             <rect fill="var(--fill-0, #161616)" height="1080" rx="200" width="1080" x="72" y="59" />
             <g id="instagram">
@@ -65,7 +65,7 @@ function Highlights() {
   return (
     <div className="absolute h-[980px] left-[56px] top-[33px] w-[986.93px]" data-name="Highlights">
       <div className="absolute inset-[-0.51%_-0.11%_-0.51%_-0.51%]">
-        <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 993 990">
+        <svg aria-hidden="true" className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 993 990">
           <g id="Highlights">
             <g filter="url(#filter0_f_229_30)" id="Vector 1">
               <path d={svgPaths.p2502f440} fill="var(--fill-0, white)" />

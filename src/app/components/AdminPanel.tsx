@@ -62,7 +62,7 @@ function DraggableTrack({
   return (
     <div
       ref={drag as any}
-      className="flex items-center gap-3 p-2.5 rounded-lg group transition-all"
+      className="flex items-center gap-3 p-2.5 rounded-lg group transition"
       style={{
         opacity: isDragging ? 0.4 : alreadyAdded ? 0.35 : 1,
         cursor: alreadyAdded ? 'default' : 'grab',
@@ -189,7 +189,7 @@ function DraggablePick({
       )}
 
       <div
-        className="flex items-center gap-3 p-2.5 rounded-lg transition-all"
+        className="flex items-center gap-3 p-2.5 rounded-lg transition"
         style={{
           opacity: isDragging ? 0.3 : 1,
           background: isOver ? 'rgba(255,215,0,0.06)' : 'rgba(140,50,255,0.06)',
@@ -270,7 +270,7 @@ function PicksDropZone({
   return (
     <div
       ref={drop as any}
-      className="flex flex-col gap-1.5 min-h-[120px] rounded-xl p-2 transition-all"
+      className="flex flex-col gap-1.5 min-h-[120px] rounded-xl p-2 transition"
       style={{
         background: isOver ? 'rgba(255,215,0,0.04)' : 'rgba(8,0,24,0.5)',
         border: `2px dashed ${isOver ? 'rgba(255,215,0,0.35)' : picks.length === 0 ? 'rgba(80,30,140,0.25)' : 'transparent'}`,
@@ -345,7 +345,7 @@ function AdminLogin({ onLogin }: { onLogin: (token: string) => void }) {
               value={email}
               onChange={e => setEmail(e.target.value)}
               required
-              className="w-full px-3 py-2.5 rounded-lg text-sm text-white placeholder-[#3B2F50] outline-none transition-all"
+              className="w-full px-3 py-2.5 rounded-lg text-sm text-white placeholder-[#3B2F50] outline-none transition"
               style={{
                 background: '#08001A',
                 border: '1px solid rgba(110,50,190,0.3)',
@@ -359,7 +359,7 @@ function AdminLogin({ onLogin }: { onLogin: (token: string) => void }) {
               value={password}
               onChange={e => setPassword(e.target.value)}
               required
-              className="w-full px-3 py-2.5 rounded-lg text-sm text-white placeholder-[#3B2F50] outline-none transition-all"
+              className="w-full px-3 py-2.5 rounded-lg text-sm text-white placeholder-[#3B2F50] outline-none transition"
               style={{
                 background: '#08001A',
                 border: '1px solid rgba(110,50,190,0.3)',
@@ -384,7 +384,7 @@ function AdminLogin({ onLogin }: { onLogin: (token: string) => void }) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 rounded-lg text-sm font-bold text-black transition-all mt-1"
+              className="w-full py-2.5 rounded-lg text-sm font-bold text-black transition mt-1"
               style={{
                 background: loading ? '#5B4F70' : 'linear-gradient(135deg, #FFD700, #FF8C00)',
                 cursor: loading ? 'not-allowed' : 'pointer',
@@ -877,7 +877,7 @@ function AdminDashboard({ adminToken, onLogout }: { adminToken: string; onLogout
             style={{ background: '#0A0716', border: '1px solid rgba(80,30,140,0.3)' }}>
             <button
               onClick={() => setActiveTab('songs')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black tracking-widest uppercase transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black tracking-widest uppercase transition"
               style={{
                 background: activeTab === 'songs' ? 'rgba(255,215,0,0.12)' : 'transparent',
                 color: activeTab === 'songs' ? '#FFD700' : '#5B4F70',
@@ -889,7 +889,7 @@ function AdminDashboard({ adminToken, onLogout }: { adminToken: string; onLogout
             </button>
             <button
               onClick={() => setActiveTab('analytics')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black tracking-widest uppercase transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black tracking-widest uppercase transition"
               style={{
                 background: activeTab === 'analytics' ? 'rgba(157,0,255,0.12)' : 'transparent',
                 color: activeTab === 'analytics' ? '#C080FF' : '#5B4F70',
@@ -901,7 +901,7 @@ function AdminDashboard({ adminToken, onLogout }: { adminToken: string; onLogout
             </button>
             <button
               onClick={() => setActiveTab('artists')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black tracking-widest uppercase transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black tracking-widest uppercase transition"
               style={{
                 background: activeTab === 'artists' ? 'rgba(0,255,136,0.12)' : 'transparent',
                 color: activeTab === 'artists' ? '#00FF88' : '#5B4F70',
@@ -912,7 +912,7 @@ function AdminDashboard({ adminToken, onLogout }: { adminToken: string; onLogout
             </button>
             <button
               onClick={() => setActiveTab('inbox')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black tracking-widest uppercase transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black tracking-widest uppercase transition"
               style={{
                 background: activeTab === 'inbox' ? 'rgba(255,0,128,0.12)' : 'transparent',
                 color: activeTab === 'inbox' ? '#FF4DA6' : '#5B4F70',

@@ -189,7 +189,7 @@ export const TrackBrowser = React.memo(function TrackBrowser({ isOpen, onClose }
               <button
                 onClick={handleRefresh}
                 disabled={isRefreshing}
-                className="flex items-center gap-1 px-2 py-1 rounded-full transition-all hover:scale-105 active:scale-95 flex-shrink-0"
+                className="flex items-center gap-1 px-2 py-1 rounded-full transition hover:scale-105 active:scale-95 flex-shrink-0"
                 style={{
                   background: hasNewTracks ? 'rgba(157,0,255,0.25)' : 'rgba(26,0,58,0.6)',
                   border: `1px solid ${hasNewTracks ? 'rgba(157,0,255,0.7)' : 'rgba(42,0,96,0.6)'}`,
@@ -237,7 +237,7 @@ export const TrackBrowser = React.memo(function TrackBrowser({ isOpen, onClose }
               {/* Close */}
               <button
                 onClick={onClose}
-                className="flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center transition-all hover:bg-[#1a003a] text-[#5B4F70] hover:text-white"
+                className="flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center transition hover:bg-[#1a003a] text-[#5B4F70] hover:text-white"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -295,7 +295,7 @@ export const TrackBrowser = React.memo(function TrackBrowser({ isOpen, onClose }
                         key={track.id.videoId}
                         data-current={isCurrent}
                         onClick={() => handleSelect(track)}
-                        className="w-full flex items-center gap-3 px-4 py-2.5 text-left transition-all duration-150 group"
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-left transition duration-150 group"
                         style={{
                           background: isCurrent ? 'rgba(157,0,255,0.1)' : undefined,
                           borderLeft: isCurrent ? '2px solid #9D00FF' : '2px solid transparent',

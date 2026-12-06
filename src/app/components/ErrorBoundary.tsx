@@ -58,14 +58,14 @@ export class ErrorBoundary extends React.Component<Props, State> {
             </div>
 
             <div className="rounded-xl p-4 text-left" style={{ background: '#0F001A', border: '1px solid #2A0060' }}>
-              <p className="text-[#7B6F90] text-xs font-mono break-all">
+              <p className="text-[#8F82A8] text-xs font-mono break-all">
                 {this.state.error?.message || 'Unknown error'}
               </p>
             </div>
 
             <button
               onClick={() => window.location.reload()}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full font-bold text-white text-sm transition-all hover:scale-105 active:scale-95"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full font-bold text-white text-sm transition hover:scale-105 active:scale-95"
               style={{
                 background: 'linear-gradient(135deg, #9D00FF, #FF0080)',
                 boxShadow: '0 0 20px rgba(157,0,255,0.4)',

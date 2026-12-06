@@ -81,7 +81,7 @@ export function Search() {
           )}
           <button
             type="submit"
-            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-xl flex items-center justify-center transition-all"
+            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-xl flex items-center justify-center transition"
             style={{ background: 'linear-gradient(135deg, #FF0080, #9D00FF)' }}
           >
             <SearchIcon className="w-3.5 h-3.5 text-white" />
@@ -98,7 +98,7 @@ export function Search() {
               <button
                 key={tag}
                 onClick={() => doSearch(tag)}
-                className="px-4 py-1.5 rounded-full text-sm font-semibold border border-[#2A0060] text-[#9B8FB0] hover:text-white hover:border-[#FF0080] hover:bg-[#1a003a] transition-all"
+                className="px-4 py-1.5 rounded-full text-sm font-semibold border border-[#2A0060] text-[#9B8FB0] hover:text-white hover:border-[#FF0080] hover:bg-[#1a003a] transition"
               >
                 {tag}
               </button>

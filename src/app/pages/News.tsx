@@ -108,7 +108,7 @@ export function ArticlePage() {
       <p className="text-[11px] font-black tracking-widest uppercase text-[#FF4DA6]">{a.tag}</p>
       <h1 className="text-2xl md:text-4xl font-black text-white leading-tight mt-1">{a.title}</h1>
       <p className="text-base md:text-lg text-[#B9A6D6] mt-3 leading-snug">{a.dek}</p>
-      <p className="text-xs text-[#7B6F90] mt-3">
+      <p className="text-xs text-[#8F82A8] mt-3">
         By{' '}
         {(AUTHORS as Record<string, { url: string }>)[a.author]
           ? <a href={(AUTHORS as Record<string, { url: string }>)[a.author].url} target="_blank" rel="author noopener" className="font-semibold text-[#C080FF] hover:text-white">{a.author}</a>
@@ -118,7 +118,7 @@ export function ArticlePage() {
       <div className="my-5"><ShareBar url={url} title={a.title} /></div>
       <div>{a.body.map((b, i) => <BlockView key={i} block={b} />)}</div>
       <section className="mt-6 pt-4" style={{ borderTop: '1px solid rgba(157,0,255,0.2)' }}>
-        <h2 className="text-xs font-black tracking-widest uppercase text-[#7B6F90] mb-2">Sources</h2>
+        <h2 className="text-xs font-black tracking-widest uppercase text-[#8F82A8] mb-2">Sources</h2>
         <ul className="list-none p-0 m-0 flex flex-col gap-1">
           {a.sources.map(s => (
             <li key={s.url} className="text-xs text-[#9B8FB0]">

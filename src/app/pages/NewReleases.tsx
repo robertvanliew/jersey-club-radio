@@ -41,7 +41,7 @@ export function NewReleases() {
         <button
           onClick={refreshTracks}
           disabled={isRefreshing}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#00FF88] border border-[#00FF88]/30 hover:bg-[#00FF88]/10 transition-all disabled:opacity-50"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#00FF88] border border-[#00FF88]/30 hover:bg-[#00FF88]/10 transition disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
           Refresh
@@ -67,7 +67,7 @@ export function NewReleases() {
           {sorted[0] && (
             <button
               onClick={() => playTrack(sorted[0], sorted)}
-              className="flex items-center gap-2 px-5 py-2 rounded-full font-bold text-sm mx-auto transition-all"
+              className="flex items-center gap-2 px-5 py-2 rounded-full font-bold text-sm mx-auto transition"
               style={{ background: '#00FF88', color: '#000' }}
             >
               <Play className="w-4 h-4" /> Play Latest
@@ -79,7 +79,7 @@ export function NewReleases() {
       {isLoading ? (
         <div className="flex flex-col items-center gap-4 py-16 text-center">
           <Loader2 className="w-10 h-10 text-[#00FF88] animate-spin" />
-          <p className="text-[#7B6F90] text-sm">Loading new releases...</p>
+          <p className="text-[#8F82A8] text-sm">Loading new releases...</p>
         </div>
       ) : sorted.length === 0 ? (
         <div className="flex flex-col items-center gap-4 py-16 text-center">

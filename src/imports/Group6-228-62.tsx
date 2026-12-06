@@ -3,7 +3,7 @@ import svgPaths from "./svg-6k9qglw4qh";
 export default function Group() {
   return (
     <div className="relative" style={{ width: 44, height: 44 }}>
-      <svg
+      <svg aria-hidden="true"
         className="absolute block"
         fill="none"
         viewBox="0 0 85.6074 85.6074"

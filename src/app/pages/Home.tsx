@@ -74,7 +74,7 @@ function NowPlaying() {
 
   return (
     <div
-      className="relative rounded-3xl overflow-hidden p-2 md:p-8 mb-2 md:mb-8 transition-all duration-700"
+      className="relative rounded-3xl overflow-hidden p-2 md:p-8 mb-2 md:mb-8 transition duration-700"
       style={{
         background: 'linear-gradient(160deg, #140B28, #100820, #180B2E)',
         border: `1px solid ${inCrate && is24k ? 'rgba(191,149,63,0.3)' : 'rgba(140,60,240,0.2)'}`,
@@ -83,7 +83,7 @@ function NowPlaying() {
     >
       {/* Background glow — shifts gold when current track is in crate */}
       <div
-        className="absolute inset-0 opacity-20 pointer-events-none transition-all duration-700"
+        className="absolute inset-0 opacity-20 pointer-events-none transition duration-700"
         style={{
           background: inCrate && is24k
             ? 'radial-gradient(ellipse at 30% 50%, #bf953f 0%, transparent 60%), radial-gradient(ellipse at 70% 50%, #fcf6ba 0%, transparent 60%)'
@@ -95,7 +95,7 @@ function NowPlaying() {
         {/* Thumbnail — vinyl overlay when in crate */}
         <div className="relative flex-shrink-0">
           <div
-            className="w-[50vw] h-[50vw] max-w-[200px] max-h-[200px] md:w-48 md:h-48 md:max-w-none md:max-h-none rounded-2xl overflow-hidden transition-all duration-500 mx-auto"
+            className="w-[50vw] h-[50vw] max-w-[200px] max-h-[200px] md:w-48 md:h-48 md:max-w-none md:max-h-none rounded-2xl overflow-hidden transition duration-500 mx-auto"
             style={{
               boxShadow: inCrate && is24k
                 ? '0 0 0 3px #fcf6ba, 0 0 40px rgba(191,149,63,0.55), 0 0 80px rgba(191,149,63,0.25)'
@@ -171,7 +171,7 @@ function NowPlaying() {
                 <p className="text-lg md:text-3xl font-black text-white mb-0.5 leading-tight pr-2">
                   {currentTrack ? formatTrackTitle(currentTrack.snippet.title) : 'Jersey Club Radio'}
                 </p>
-                <p className="font-semibold md:text-lg transition-colors duration-500" style={{ color: inCrate && is24k ? '#fcf6ba' : '#9D00FF' }}>
+                <p className="font-semibold md:text-lg transition-colors duration-500" style={{ color: inCrate && is24k ? '#fcf6ba' : '#C084FC' }}>
                   {formatArtistName(currentTrack?.snippet.channelTitle) || 'Loading tracks...'}
                 </p>
               </div>
@@ -239,7 +239,7 @@ function NowPlaying() {
                 <button
                   onClick={togglePlay}
                   disabled={!playerReady}
-                  className="flex items-center gap-2 px-5 py-1.5 md:px-6 md:py-2.5 rounded-full font-bold text-white text-sm transition-all disabled:opacity-50"
+                  className="flex items-center gap-2 px-5 py-1.5 md:px-6 md:py-2.5 rounded-full font-bold text-white text-sm transition disabled:opacity-50"
                   style={{
                     background: isPlaying
                       ? 'linear-gradient(135deg, #FF0080, #9D00FF)'
@@ -260,7 +260,7 @@ function NowPlaying() {
                   disabled={!currentTrack}
                   whileTap={{ scale: 0.88 }}
                   title={inCrate ? 'Remove from crate' : 'Drop to crate'}
-                  className="flex items-center gap-2 px-3 md:px-4 py-2.5 rounded-full font-bold text-sm transition-all disabled:opacity-40"
+                  className="flex items-center gap-2 px-3 md:px-4 py-2.5 rounded-full font-bold text-sm transition disabled:opacity-40"
                   style={{
                     background: 'transparent',
                     border: 'none',
@@ -297,7 +297,7 @@ function NowPlaying() {
                 <button
                   onClick={() => currentTrack && setShowShare(true)}
                   disabled={!currentTrack}
-                  className="flex items-center justify-center w-9 h-9 rounded-full transition-all active:scale-90 disabled:opacity-40 hover:bg-[#9D00FF]/15"
+                  className="flex items-center justify-center w-9 h-9 rounded-full transition active:scale-90 disabled:opacity-40 hover:bg-[#9D00FF]/15"
                   style={{ color: '#C084FC' }}
                   title="Share to Stories"
                 >
@@ -386,7 +386,7 @@ export function Home() {
                 background: transparent;
                 position: relative;
                 cursor: pointer;
-                transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+                transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease, color 0.3s ease;
                 text-decoration: none;
               }
 
@@ -398,7 +398,7 @@ export function Home() {
                 background: linear-gradient(135deg, #9D00FF, #FF0080);
                 opacity: 0;
                 transform: scale(0.8);
-                transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+                transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease, color 0.3s ease;
                 z-index: 1;
               }
 
@@ -447,7 +447,7 @@ export function Home() {
                 font-weight: 700;
                 font-size: 13px;
                 cursor: pointer;
-                transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+                transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease, color 0.3s ease;
                 box-shadow: 0 0 15px rgba(157, 0, 255, 0);
               }
 
@@ -470,22 +470,22 @@ export function Home() {
 
             <div className="premium-dock">
               {/* X (Twitter) */}
-              <a href="https://x.com/jerseyclubradio" target="_blank" rel="noopener noreferrer" title="X" className="dock-item">
-                <svg viewBox="0 0 24 24" fill="white" style={{ width: 16, height: 16 }}>
+              <a href="https://x.com/jerseyclubradio" aria-label="Jersey Club Radio on X (Twitter)" target="_blank" rel="noopener noreferrer" title="X" className="dock-item">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="white" style={{ width: 16, height: 16 }}>
                   <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
                 </svg>
               </a>
 
               {/* YouTube */}
-              <a href="https://www.youtube.com/@Jerseyclubradio" target="_blank" rel="noopener noreferrer" title="YouTube" className="dock-item">
-                <svg viewBox="0 0 24 24" fill="white" style={{ width: 18, height: 18 }}>
+              <a href="https://www.youtube.com/@Jerseyclubradio" aria-label="Jersey Club Radio on YouTube" target="_blank" rel="noopener noreferrer" title="YouTube" className="dock-item">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="white" style={{ width: 18, height: 18 }}>
                   <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
                 </svg>
               </a>
 
               {/* TikTok */}
-              <a href="https://www.tiktok.com/@jerseyclubradio" target="_blank" rel="noopener noreferrer" title="TikTok" className="dock-item">
-                <svg viewBox="60 56 90 90" fill="none" style={{ width: 18, height: 18, overflow: 'visible' }}>
+              <a href="https://www.tiktok.com/@jerseyclubradio" aria-label="Jersey Club Radio on TikTok" target="_blank" rel="noopener noreferrer" title="TikTok" className="dock-item">
+                <svg aria-hidden="true" viewBox="60 56 90 90" fill="none" style={{ width: 18, height: 18, overflow: 'visible' }}>
                   <path clipRule="evenodd" d={svgTt.p36b6c100} fill="#EE1D52" fillRule="evenodd" transform="translate(0.8 0.8)" opacity="1" />
                   <path clipRule="evenodd" d={svgTt.p329ca380} fill="#69C9D0" fillRule="evenodd" transform="translate(-0.8 -0.8)" opacity="1" />
                   <path clipRule="evenodd" d={svgTt.p42dc440} fill="white" fillRule="evenodd" />
@@ -493,7 +493,7 @@ export function Home() {
               </a>
 
               {/* Instagram */}
-              <a href="https://www.instagram.com/jerseyclubradio/" target="_blank" rel="noopener noreferrer" title="Instagram" className="dock-item">
+              <a href="https://www.instagram.com/jerseyclubradio/" aria-label="Jersey Club Radio on Instagram" target="_blank" rel="noopener noreferrer" title="Instagram" className="dock-item">
                 <div style={{ width: 20, height: 20, ['--fill-0' as string]: 'white' }}>
                   <Instagram230 />
                 </div>
@@ -538,7 +538,7 @@ export function Home() {
               {tracks.length > 0 && (
                 <button
                   onClick={handlePlayAll}
-                  className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold text-white transition-all whitespace-nowrap shrink-0"
+                  className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold text-white transition whitespace-nowrap shrink-0"
                   style={{ background: 'linear-gradient(135deg, #9D00FF, #FF0080)' }}
                 >
                   <Play className="w-3.5 h-3.5" /> Play All
@@ -557,7 +557,7 @@ export function Home() {
           {isLoading ? (
             <div className="flex flex-col items-center gap-4 py-16 text-center">
               <Loader2 className="w-10 h-10 text-[#9D00FF] animate-spin" />
-              <p className="text-[#7B6F90] text-sm">Fetching Jersey Club tracks...</p>
+              <p className="text-[#8F82A8] text-sm">Fetching Jersey Club tracks...</p>
             </div>
           ) : tracks.length === 0 ? (
             <div className="flex flex-col items-center gap-4 py-16 text-center">

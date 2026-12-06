@@ -6,7 +6,7 @@ function Highlights() {
   return (
     <div className="absolute h-[980px] left-[56px] top-[33px] w-[986.93px]" data-name="Highlights">
       <div className="absolute inset-[-0.51%_-0.11%_-0.51%_-0.51%]">
-        <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 993 990">
+        <svg aria-hidden="true" className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 993 990">
           <g id="tt_Highlights">
             <g filter="url(#tt_hf0)"><path d={svgPaths.p2502f440} fill="white" /></g>
             <g filter="url(#tt_hf1)"><path d={svgPaths.pe1fb300}  fill="white" /></g>
@@ -68,7 +68,7 @@ function Frame() {
   return (
     <div className="absolute left-0 size-[1080px] top-0">
       <div className="absolute inset-[-5.46%_-62.04%_-76.76%_-6.67%]">
-        <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 1822 1968">
+        <svg aria-hidden="true" className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 1822 1968">
           <g filter="url(#tt_card_f)" id="tt_Frame">
             {/* #161616 rounded card — identical to Instagram */}
             <rect fill="#161616" height="1080" rx="200" width="1080" x="72" y="59" />

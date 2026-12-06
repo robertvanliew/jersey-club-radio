@@ -126,7 +126,7 @@ function FlyerCard({ flyer, featured }: { flyer: Flyer; featured?: boolean }) {
 
         {/* Title + venue */}
         <h3 className="text-base font-black text-white leading-tight mb-1">{flyer.title}</h3>
-        <div className="flex items-center gap-1 text-xs text-[#7B6F90] mb-3">
+        <div className="flex items-center gap-1 text-xs text-[#8F82A8] mb-3">
           <MapPin className="w-3 h-3 flex-shrink-0" style={{ color }} />
           <span>{flyer.venue}</span>
           <span className="text-[#3B2F50]">·</span>
@@ -159,7 +159,7 @@ function FlyerCard({ flyer, featured }: { flyer: Flyer; featured?: boolean }) {
           <span className="text-xs font-bold text-white">{flyer.price}</span>
           {flyer.ticketUrl && (
             <a href={flyer.ticketUrl} target="_blank" rel="noreferrer"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white ml-auto transition-all hover:scale-105"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white ml-auto transition hover:scale-105"
               style={{ background: color, color: '#fff' }}
               onClick={e => e.stopPropagation()}>
               <Ticket className="w-3 h-3" />Get Tickets
@@ -282,7 +282,7 @@ function SubmitModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: (
           <div className="p-8 text-center">
             <div className="text-4xl mb-3">✅</div>
             <p className="text-white font-black text-lg mb-1">Flyer Submitted!</p>
-            <p className="text-[#7B6F90] text-sm">Your event will appear after review. Thanks for supporting the scene.</p>
+            <p className="text-[#8F82A8] text-sm">Your event will appear after review. Thanks for supporting the scene.</p>
           </div>
         ) : (
           <div className="p-5 space-y-3">
@@ -356,7 +356,7 @@ function SubmitModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: (
             )}
 
             <button onClick={submit} disabled={submitting}
-              className="w-full py-3 rounded-xl font-black text-white text-sm transition-all hover:scale-[1.01] disabled:opacity-50 flex items-center justify-center gap-2"
+              className="w-full py-3 rounded-xl font-black text-white text-sm transition hover:scale-[1.01] disabled:opacity-50 flex items-center justify-center gap-2"
               style={{ background: 'linear-gradient(135deg, #9D00FF, #FF0080)', boxShadow: '0 0 20px #9D00FF50' }}>
               {submitting ? (
                 <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Submitting…</>
@@ -482,12 +482,12 @@ export function Events() {
                 <p className="text-[10px] font-bold text-[#9D00FF] tracking-widest">JERSEY CLUB EVENTS</p>
               </div>
               <h1 className="text-3xl md:text-4xl font-black text-white mb-1">FLYERS &amp; EVENTS</h1>
-              <p className="text-[#7B6F90] text-sm">
+              <p className="text-[#8F82A8] text-sm">
                 {loading ? 'Loading…' : `${upcoming.length} upcoming events across ${allCities.length - 1} cities`}
               </p>
             </div>
             <button onClick={() => setShowSubmit(true)}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm text-white transition-all hover:scale-[1.02] flex-shrink-0"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm text-white transition hover:scale-[1.02] flex-shrink-0"
               style={{ background: 'linear-gradient(135deg, #9D00FF, #FF0080)', boxShadow: '0 0 16px #9D00FF50' }}>
               <Plus className="w-4 h-4" />Submit Flyer
             </button>
@@ -534,7 +534,7 @@ export function Events() {
             <div className="flex gap-1 rounded-xl p-0.5" style={{ background: '#0D001E', border: '1px solid #1a0040' }}>
               {TIME_WINDOWS.map(w => (
                 <button key={w.key} onClick={() => setFilterWindow(w.key)}
-                  className="px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all"
+                  className="px-3 py-1.5 rounded-lg text-[11px] font-bold transition"
                   style={{
                     background: filterWindow === w.key ? '#9D00FF' : 'transparent',
                     color: filterWindow === w.key ? '#fff' : '#5B4F70',
@@ -649,11 +649,11 @@ export function Events() {
           <div className="mt-8 p-5 rounded-2xl text-center" style={{ background: '#0D001E', border: '1px solid #1a0040' }}>
             <Globe className="w-8 h-8 text-[#9D00FF] mx-auto mb-3" />
             <p className="text-white font-black text-lg mb-1">Promote Your Event</p>
-            <p className="text-[#7B6F90] text-xs mb-4 max-w-sm mx-auto">
+            <p className="text-[#8F82A8] text-xs mb-4 max-w-sm mx-auto">
               Running a Jersey Club night? Submit your flyer — it's free, reaches thousands of fans globally, and shows up in the Live Ticker too.
             </p>
             <button onClick={() => setShowSubmit(true)}
-              className="px-6 py-2.5 rounded-xl font-bold text-sm text-white transition-all hover:scale-[1.02]"
+              className="px-6 py-2.5 rounded-xl font-bold text-sm text-white transition hover:scale-[1.02]"
               style={{ background: 'linear-gradient(135deg, #9D00FF, #FF0080)', boxShadow: '0 0 16px #9D00FF40' }}>
               Submit a Flyer — It's Free
             </button>

@@ -34,7 +34,7 @@ export function RefundPolicy() {
           </div>
           <Link
             to="/"
-            className="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-[#C084FC] border border-[#9D00FF]/20 hover:bg-[#9D00FF]/10 transition-all"
+            className="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-[#C084FC] border border-[#9D00FF]/20 hover:bg-[#9D00FF]/10 transition"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             BACK TO RADIO
@@ -76,7 +76,7 @@ export function RefundPolicy() {
           <AlertTriangle className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
           <div>
             <p className="text-xs font-black text-white mb-1 tracking-wide">IMPORTANT — READ BEFORE PURCHASING</p>
-            <p className="text-[11px] font-mono text-[#7B6F90] leading-relaxed">
+            <p className="text-[11px] font-mono text-[#8F82A8] leading-relaxed">
               The 24K Crate Digger upgrade is a <span className="text-white font-semibold">digital product that activates instantly</span> upon payment. Because access is granted immediately and cannot be "returned," <span className="text-amber-300 font-semibold">all sales are final and non-refundable</span> except as required by applicable law.
             </p>
           </div>

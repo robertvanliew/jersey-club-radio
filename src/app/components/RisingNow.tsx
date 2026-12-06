@@ -56,9 +56,9 @@ export function RisingNowRow({ entry }: { entry: ChartEntry }) {
         <p className="text-sm font-bold text-white leading-tight break-words">{entry.title}</p>
         <p className="text-xs text-[#B9A6D6] leading-snug break-words">
           {entry.artist}
-          <span className="text-[#7B6F90]"> · prod. </span>
+          <span className="text-[#8F82A8]"> · prod. </span>
           <Link to={`/producers/${producerSlug(entry.producer)}`} className="text-[#C080FF] hover:text-white">{entry.producer}</Link>
-          {entry.originalSample && <span className="text-[#7B6F90]"> · {entry.originalSample}</span>}
+          {entry.originalSample && <span className="text-[#8F82A8]"> · {entry.originalSample}</span>}
         </p>
         <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-[#9B8FB0] mt-1">
           {entry.bpm && <span className="text-[10px] font-bold px-1.5 rounded text-[#E0AAFF]" style={{ background: 'rgba(157,0,255,0.12)' }}>{entry.bpm} BPM</span>}

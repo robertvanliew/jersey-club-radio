@@ -85,11 +85,11 @@ export function AdminInbox({ getToken }: { getToken: () => Promise<string | null
       <div className="flex flex-wrap items-center gap-3">
         <div className="px-4 py-3 rounded-xl" style={{ background: '#0A0716', border: '1px solid rgba(80,30,140,0.3)' }}>
           <p className="text-2xl font-black text-white leading-none">{subscriberCount}</p>
-          <p className="text-[10px] text-[#7B6F90] mt-1">chart email subscribers</p>
+          <p className="text-[10px] text-[#8F82A8] mt-1">chart email subscribers</p>
         </div>
         <div className="px-4 py-3 rounded-xl" style={{ background: '#0A0716', border: '1px solid rgba(80,30,140,0.3)' }}>
           <p className="text-2xl font-black text-white leading-none">{subs.filter(s => s.status === 'new').length}</p>
-          <p className="text-[10px] text-[#7B6F90] mt-1">new submissions</p>
+          <p className="text-[10px] text-[#8F82A8] mt-1">new submissions</p>
         </div>
         <button onClick={exportCsv} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold text-white" style={{ background: 'rgba(157,0,255,0.2)', border: '1px solid rgba(157,0,255,0.4)' }}>
           <Download className="w-3.5 h-3.5" /> Export subscribers (CSV)

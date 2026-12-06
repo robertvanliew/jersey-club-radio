@@ -141,7 +141,7 @@ export function TermsPricingDrawer({ open, onClose }: TermsPricingDrawerProps) {
 
                 {/* Full terms */}
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#7B6F90] mb-2.5">The details</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8F82A8] mb-2.5">The details</p>
                   <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid rgba(255,255,255,0.07)' }}>
                     <Section id="what" icon={Infinity} title="What the upgrade includes" active={section} setActive={setSection}>
                       <p className="mb-3">A 24K Crate Digger purchase gives you a single, non-transferable, lifetime license to:</p>
@@ -193,7 +193,7 @@ export function TermsPricingDrawer({ open, onClose }: TermsPricingDrawerProps) {
                   </div>
                 </div>
 
-                <p className="text-xs text-[#7B6F90] leading-relaxed">
+                <p className="text-xs text-[#8F82A8] leading-relaxed">
                   We may update these terms with 14 days' notice. Governed by the laws of New Jersey, USA. Effective {EFFECTIVE_DATE}.{' '}
                   Read the full <a href="/terms" target="_blank" rel="noopener" className="text-[#C77DFF] hover:text-white">Terms of Service</a>,{' '}
                   <a href="/privacy" target="_blank" rel="noopener" className="text-[#C77DFF] hover:text-white">Privacy Policy</a> and{' '}
@@ -213,7 +213,7 @@ export function TermsPricingDrawer({ open, onClose }: TermsPricingDrawerProps) {
               >
                 Agree and start listening <ArrowRight className="w-4 h-4" />
               </motion.button>
-              <p className="text-center text-[11px] text-[#7B6F90] mt-2.5">
+              <p className="text-center text-[11px] text-[#8F82A8] mt-2.5">
                 By continuing you agree to our Terms of Service and Privacy Policy.
               </p>
             </div>
@@ -247,7 +247,7 @@ function Section({ id, icon: Icon, title, children, active, setActive }: Section
         <Icon className="w-4 h-4 flex-shrink-0" style={{ color: isOpen ? '#C77DFF' : '#7B6F90' }} />
         <span className={`flex-1 text-sm font-medium ${isOpen ? 'text-white' : 'text-[#D9D0E8]'}`}>{title}</span>
         <ChevronDown
-          className="w-4 h-4 flex-shrink-0 transition-transform text-[#7B6F90]"
+          className="w-4 h-4 flex-shrink-0 transition-transform text-[#8F82A8]"
           style={{ transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
         />
       </button>

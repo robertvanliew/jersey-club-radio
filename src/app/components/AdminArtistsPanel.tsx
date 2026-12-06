@@ -113,7 +113,7 @@ function PremiumInput({ value, onChange, placeholder, label, type = "text", mult
                     onBlur={() => setFocused(false)}
                     placeholder={placeholder}
                     maxLength={maxLength}
-                    className="w-full bg-[#04010A] text-xs text-white rounded-lg px-3 py-3 outline-none resize-none transition-all duration-300"
+                    className="w-full bg-[#04010A] text-xs text-white rounded-lg px-3 py-3 outline-none resize-none transition duration-300"
                     style={{
                         minHeight: 80,
                         border: `1px solid ${focused ? 'rgba(157,0,255,0.4)' : 'rgba(80,30,140,0.15)'}`,
@@ -128,7 +128,7 @@ function PremiumInput({ value, onChange, placeholder, label, type = "text", mult
                     onFocus={() => setFocused(true)}
                     onBlur={() => setFocused(false)}
                     placeholder={placeholder}
-                    className="w-full bg-[#04010A] text-xs text-white rounded-lg px-3 py-2.5 outline-none transition-all duration-300 h-10"
+                    className="w-full bg-[#04010A] text-xs text-white rounded-lg px-3 py-2.5 outline-none transition duration-300 h-10"
                     style={{
                         border: `1px solid ${focused ? 'rgba(157,0,255,0.4)' : 'rgba(80,30,140,0.15)'}`,
                         boxShadow: focused ? 'inset 0 0 12px rgba(157,0,255,0.05)' : 'inset 0 2px 8px rgba(0,0,0,0.4)',
@@ -180,7 +180,7 @@ function ArtistEditorCard({
             initial={{ opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95, filter: 'blur(4px)' }}
-            className="relative rounded-2xl overflow-hidden mb-3 transition-all duration-500 will-change-transform"
+            className="relative rounded-2xl overflow-hidden mb-3 transition duration-500 will-change-transform"
             style={{
                 background: expanded ? 'rgba(10, 7, 22, 0.95)' : 'rgba(10, 7, 22, 0.6)',
                 backdropFilter: 'blur(16px)',
@@ -233,13 +233,13 @@ function ArtistEditorCard({
                 <div className="flex items-center gap-3">
                     <button
                         onClick={e => { e.stopPropagation(); onUpdate(index, { visible: !artist.visible }); }}
-                        className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${artist.visible ? 'bg-[#150D26] text-[#9D7FFF] hover:bg-[#9D00FF] hover:text-white' : 'bg-[#FF2277]/10 text-[#FF2277] hover:bg-[#FF2277] hover:text-white'}`}
+                        className={`w-8 h-8 rounded-full flex items-center justify-center transition ${artist.visible ? 'bg-[#150D26] text-[#9D7FFF] hover:bg-[#9D00FF] hover:text-white' : 'bg-[#FF2277]/10 text-[#FF2277] hover:bg-[#FF2277] hover:text-white'}`}
                         title={artist.visible ? 'Hide Profile' : 'Show Profile'}
                     >
                         {artist.visible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
                     </button>
 
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center border transition-all duration-300 ${expanded ? 'bg-[#9D00FF] border-[#9D00FF] text-white rotate-180' : 'border-[#3B2F50] text-[#5B4F70] group-hover:border-[#9D7FFF] group-hover:text-[#9D7FFF] bg-transparent'}`}>
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center border transition duration-300 ${expanded ? 'bg-[#9D00FF] border-[#9D00FF] text-white rotate-180' : 'border-[#3B2F50] text-[#5B4F70] group-hover:border-[#9D7FFF] group-hover:text-[#9D7FFF] bg-transparent'}`}>
                         <ChevronDown className="w-4 h-4" />
                     </div>
                 </div>
@@ -320,7 +320,7 @@ function ArtistEditorCard({
                                                     <button
                                                         key={opt.value ?? 'none'}
                                                         onClick={() => onUpdate(index, { badge: opt.value })}
-                                                        className="flex-1 flex items-center justify-center h-full rounded-md text-[9px] font-black tracking-widest uppercase transition-all duration-300"
+                                                        className="flex-1 flex items-center justify-center h-full rounded-md text-[9px] font-black tracking-widest uppercase transition duration-300"
                                                         style={{
                                                             background: artist.badge === opt.value ? `${opt.color}15` : 'transparent',
                                                             color: artist.badge === opt.value ? opt.color : '#4B3F60',
@@ -408,7 +408,7 @@ function ArtistEditorCard({
                                     onClick={() => {
                                         if (confirm(`Are you sure you want to delete ${artist.name || 'this artist'}?`)) onDelete(index);
                                     }}
-                                    className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-[#FF2277] bg-[#FF2277]/10 hover:bg-[#FF2277] hover:text-white px-4 py-2 rounded-lg transition-all"
+                                    className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-[#FF2277] bg-[#FF2277]/10 hover:bg-[#FF2277] hover:text-white px-4 py-2 rounded-lg transition"
                                 >
                                     <Trash2 className="w-3.5 h-3.5" />
                                     Obliterate Profile
@@ -613,7 +613,7 @@ export function AdminArtistsPanel({ adminToken }: { adminToken: string }) {
                 <div className="flex items-center gap-3 relative z-10">
                     <button
                         onClick={addArtist}
-                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black tracking-widest uppercase transition-all group overflow-hidden relative"
+                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black tracking-widest uppercase transition group overflow-hidden relative"
                         style={{ border: '1px solid rgba(0,255,136,0.3)', background: 'rgba(0,200,100,0.05)' }}
                     >
                         <div className="absolute inset-0 bg-[#00FF88] opacity-0 group-hover:opacity-10 transition-opacity" />
@@ -624,7 +624,7 @@ export function AdminArtistsPanel({ adminToken }: { adminToken: string }) {
                     <button
                         onClick={saveArtists}
                         disabled={saving || !hasChanges}
-                        className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black tracking-widest uppercase transition-all shadow-[0_0_20px_rgba(157,0,255,0)] disabled:shadow-none disabled:opacity-40 hover:shadow-[0_0_20px_rgba(157,0,255,0.4)]"
+                        className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black tracking-widest uppercase transition shadow-[0_0_20px_rgba(157,0,255,0)] disabled:shadow-none disabled:opacity-40 hover:shadow-[0_0_20px_rgba(157,0,255,0.4)]"
                         style={{
                             background: hasChanges ? '#9D00FF' : '#1A0A30',
                             color: hasChanges ? '#FFFFFF' : '#4B3F60',
@@ -721,10 +721,10 @@ export function AdminArtistsPanel({ adminToken }: { adminToken: string }) {
                                     />
                                 </div>
                                 <div className="flex justify-end gap-3 pt-2">
-                                    <button onClick={() => setCropModal(null)} className="px-5 py-2.5 rounded-xl text-xs font-bold text-[#8B7AA8] hover:text-white hover:bg-white/5 transition-all">
+                                    <button onClick={() => setCropModal(null)} className="px-5 py-2.5 rounded-xl text-xs font-bold text-[#8B7AA8] hover:text-white hover:bg-white/5 transition">
                                         Discard
                                     </button>
-                                    <button onClick={handleCropComplete} className="px-6 py-2.5 rounded-xl text-xs font-black tracking-widest uppercase bg-[#9D00FF] text-white shadow-[0_0_20px_rgba(157,0,255,0.3)] hover:shadow-[0_0_30px_rgba(157,0,255,0.5)] hover:bg-[#B233FF] transition-all">
+                                    <button onClick={handleCropComplete} className="px-6 py-2.5 rounded-xl text-xs font-black tracking-widest uppercase bg-[#9D00FF] text-white shadow-[0_0_20px_rgba(157,0,255,0.3)] hover:shadow-[0_0_30px_rgba(157,0,255,0.5)] hover:bg-[#B233FF] transition">
                                         Confirm Crop
                                     </button>
                                 </div>

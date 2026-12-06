@@ -182,7 +182,7 @@ export function Blackjack() {
       <div className="max-w-4xl mx-auto">
         {/* Header */}
         <div className="flex items-center gap-4 mb-6">
-          <Link to="/games" className="text-[#7B6F90] hover:text-white transition-colors">
+          <Link to="/games" className="text-[#8F82A8] hover:text-white transition-colors">
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div>
@@ -259,7 +259,7 @@ export function Blackjack() {
                 <>
                   {/* Bet adjuster */}
                   <div className="flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: '#0D001E', border: '1px solid #2a0060' }}>
-                    <span className="text-xs text-[#7B6F90] flex-1">Bet</span>
+                    <span className="text-xs text-[#8F82A8] flex-1">Bet</span>
                     <button onClick={() => setBet(b => Math.max(10, b - 10))}
                       className="w-6 h-6 rounded text-[#9D00FF] hover:bg-[#1a003a] flex items-center justify-center transition-colors">
                       <Minus className="w-3 h-3" />
@@ -271,7 +271,7 @@ export function Blackjack() {
                     </button>
                   </div>
                   <button onClick={deal} disabled={chips < bet}
-                    className="py-2 rounded-xl font-black text-white text-sm transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-40"
+                    className="py-2 rounded-xl font-black text-white text-sm transition hover:scale-[1.02] active:scale-[0.98] disabled:opacity-40"
                     style={{ background: 'linear-gradient(135deg, #9D00FF, #FF0080)', boxShadow: '0 0 16px #9D00FF60' }}>
                     {chips === 0 ? 'OUT OF CHIPS' : phase === 'result' ? 'NEW HAND' : 'DEAL'}
                   </button>
@@ -280,13 +280,13 @@ export function Blackjack() {
               {phase === 'player' && (
                 <>
                   <button onClick={hit}
-                    className="py-3 rounded-xl font-black text-white text-sm transition-all hover:scale-[1.02] active:scale-[0.98]"
+                    className="py-3 rounded-xl font-black text-white text-sm transition hover:scale-[1.02] active:scale-[0.98]"
                     style={{ background: 'linear-gradient(135deg, #1a5c2a, #00AA44)' }}>HIT</button>
                   <button onClick={stand}
-                    className="py-3 rounded-xl font-black text-white text-sm transition-all hover:scale-[1.02] active:scale-[0.98]"
+                    className="py-3 rounded-xl font-black text-white text-sm transition hover:scale-[1.02] active:scale-[0.98]"
                     style={{ background: 'linear-gradient(135deg, #5c1a00, #CC4400)' }}>STAND</button>
                   <button onClick={doubleDown} disabled={playerHand.length !== 2 || chips < bet * 2}
-                    className="col-span-2 py-2 rounded-xl font-bold text-sm transition-all hover:scale-[1.02] disabled:opacity-40"
+                    className="col-span-2 py-2 rounded-xl font-bold text-sm transition hover:scale-[1.02] disabled:opacity-40"
                     style={{ background: '#1a003a', color: '#9D00FF', border: '1px solid #9D00FF40' }}>
                     DOUBLE DOWN (bet ×2)
                   </button>
@@ -308,7 +308,7 @@ export function Blackjack() {
                 { label: 'Hands', value: handsPlayed },
               ].map(({ label, value, color }) => (
                 <div key={label} className="flex items-center justify-between py-1.5 border-b border-[#0F0022] last:border-0">
-                  <span className="text-xs text-[#7B6F90]">{label}</span>
+                  <span className="text-xs text-[#8F82A8]">{label}</span>
                   <span className="text-xs font-bold font-mono" style={{ color: color || '#C084FC' }}>{value}</span>
                 </div>
               ))}
@@ -317,12 +317,12 @@ export function Blackjack() {
             <Leaderboard profile={profile} />
 
             {/* Merch button */}
-            <a href="https://jerseyclub247.com/shop" target="_blank" rel="noreferrer"
-              className="flex items-center gap-2 justify-center w-full py-3 rounded-xl font-bold text-sm text-white transition-all hover:scale-[1.02]"
+            <Link to="/merch"
+              className="flex items-center gap-2 justify-center w-full py-3 rounded-xl font-bold text-sm text-white transition hover:scale-[1.02]"
               style={{ background: 'linear-gradient(135deg, #2a0060, #1a003a)', border: '1px solid #9D00FF40' }}>
               <Shirt className="w-4 h-4 text-[#9D00FF]" />
               Shop the Look
-            </a>
+            </Link>
           </div>
         </div>
       </div>

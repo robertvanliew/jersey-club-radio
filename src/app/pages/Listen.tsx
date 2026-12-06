@@ -38,7 +38,7 @@ export function ListenPage() {
         <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2.5 text-sm">
           {LISTEN.facts.map(([k, v]) => (
             <div key={k} className="contents">
-              <dt className="text-[#7B6F90] font-semibold">{k}</dt>
+              <dt className="text-[#8F82A8] font-semibold">{k}</dt>
               <dd className="text-white">{v}</dd>
             </div>
           ))}
@@ -64,7 +64,7 @@ export function ListenPage() {
           {LISTEN.shows.map(s => (
             <li key={s.url}>
               <a href={s.url} target="_blank" rel="noopener" className="text-sm md:text-base font-bold text-[#C77DFF] hover:text-white">{s.name}</a>
-              <p className="text-xs text-[#7B6F90] mt-0.5">{s.station} · {s.schedule}</p>
+              <p className="text-xs text-[#8F82A8] mt-0.5">{s.station} · {s.schedule}</p>
               <p className="text-sm text-[#A99DBF] mt-1">{s.note}</p>
             </li>
           ))}
@@ -75,7 +75,7 @@ export function ListenPage() {
             <li key={p.url} className="text-sm text-[#A99DBF]"><a href={p.url} target="_blank" rel="noopener" className="font-semibold text-[#C77DFF] hover:text-white">{p.name}</a>: {p.note}</li>
           ))}
         </ul>
-        <p className="text-xs text-[#7B6F90] mt-4">Checked {new Date(LISTEN.showsChecked).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })}. Know a show we missed? <Link to="/contact" className="underline hover:text-white">Tell us</Link>.</p>
+        <p className="text-xs text-[#8F82A8] mt-4">Checked {new Date(LISTEN.showsChecked).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })}. Know a show we missed? <Link to="/contact" className="underline hover:text-white">Tell us</Link>.</p>
         <div className="flex flex-wrap gap-x-5 gap-y-2 mt-6 pt-5" style={{ borderTop: '1px solid rgba(157,0,255,0.15)' }}>
           {LISTEN.links.map(([to, label]) => (
             <Link key={to} to={to} className="text-sm font-semibold text-[#C77DFF] hover:text-white">{label} →</Link>

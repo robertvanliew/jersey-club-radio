@@ -33,7 +33,7 @@ export function Pricing() {
           </div>
           <Link
             to="/"
-            className="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-[#C084FC] border border-[#9D00FF]/20 hover:bg-[#9D00FF]/10 transition-all"
+            className="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-[#C084FC] border border-[#9D00FF]/20 hover:bg-[#9D00FF]/10 transition"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             BACK TO RADIO
@@ -74,7 +74,7 @@ export function Pricing() {
             }}
           >
             <div>
-              <span className="text-[9px] font-black font-mono tracking-[0.2em] px-2 py-0.5 rounded-full bg-white/10 text-[#7B6F90] uppercase">
+              <span className="text-[9px] font-black font-mono tracking-[0.2em] px-2 py-0.5 rounded-full bg-white/10 text-[#8F82A8] uppercase">
                 Free
               </span>
               <div className="flex items-baseline gap-2 mt-3">
@@ -131,7 +131,7 @@ export function Pricing() {
                 >
                   $7.99
                 </span>
-                <span className="text-xs font-mono text-[#7B6F90]">one-time · lifetime</span>
+                <span className="text-xs font-mono text-[#8F82A8]">one-time · lifetime</span>
               </div>
               <p className="text-xs font-mono text-[#4B3F60] mt-1">No subscription · No login required</p>
             </div>

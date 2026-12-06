@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X } from 'lucide-react';
+import { Link } from 'react-router';
+import { X, Flame, Shirt, Radio, type LucideIcon } from 'lucide-react';
 
 interface Props {
   visible: boolean;
@@ -8,16 +9,18 @@ interface Props {
   sponsorWord?: string; // for crossword "Daily Power Word"
 }
 
-const BRANDS = [
-  { name: 'JERSEY 24/7 FM', tag: 'Stream the culture, 24 hours a day', emoji: '🎵' },
-  { name: 'JERSEY FRESH HOODIES', tag: 'Rep your city. Shop the official merch.', emoji: '👕' },
-  { name: 'FOOTWORK ENERGY', tag: 'Move like the music. Drink the drop.', emoji: '⚡' },
+// House promos only: real pages on this site. No invented sponsors; a paid sponsor
+// replaces one of these when there is a real one.
+const PROMOS: { name: string; tag: string; to: string; Icon: LucideIcon }[] = [
+  { name: 'Jersey Club Radio', tag: 'Jersey club, live 24/7. No account needed.', to: '/', Icon: Radio },
+  { name: 'Rising Now', tag: 'This week’s fastest-rising Jersey club tracks.', to: '/hot', Icon: Flame },
+  { name: 'Merch', tag: 'Hoodies and tees from Jersey Club Radio.', to: '/merch', Icon: Shirt },
 ];
 
 export function AdInterstitial({ visible, onClose, sponsorWord }: Props) {
   const [countdown, setCountdown] = useState(5);
   const [canSkip, setCanSkip] = useState(false);
-  const brand = BRANDS[Math.floor(Math.random() * BRANDS.length)];
+  const [promo] = useState(() => PROMOS[Math.floor(Math.random() * PROMOS.length)]);
 
   useEffect(() => {
     if (!visible) { setCountdown(5); setCanSkip(false); return; }
@@ -54,8 +57,8 @@ export function AdInterstitial({ visible, onClose, sponsorWord }: Props) {
             {/* Top bar */}
             <div className="px-4 py-2 flex items-center justify-between text-xs"
               style={{ background: '#1a003a' }}>
-              <span className="text-[#9D00FF] font-bold tracking-widest">◉ DROP BREAK</span>
-              <span className="text-[#5B4F70]">Ad · {countdown > 0 ? `Skip in ${countdown}s` : 'You can skip'}</span>
+              <span className="text-[#9D00FF] font-bold">Drop break</span>
+              <span className="text-[#8F82A8]">{countdown > 0 ? `Back to the game in ${countdown}s` : 'Ready when you are'}</span>
             </div>
 
             {/* Ad content */}
@@ -63,34 +66,28 @@ export function AdInterstitial({ visible, onClose, sponsorWord }: Props) {
               style={{ background: 'linear-gradient(135deg, #0D001E 0%, #1a003a 50%, #0D001E 100%)' }}>
               {sponsorWord ? (
                 <>
-                  <p className="text-[#9D00FF] text-xs font-bold tracking-widest mb-3">🧩 DAILY POWER WORD</p>
-                  <p className="text-5xl font-black text-white mb-3 tracking-wider" style={{ textShadow: '0 0 30px #9D00FF' }}>
+                  <p className="text-[#9D00FF] text-xs font-bold mb-3">Daily power word</p>
+                  <p className="text-5xl font-black text-white mb-6 tracking-wider" style={{ textShadow: '0 0 30px #9D00FF' }}>
                     {sponsorWord}
                   </p>
-                  <p className="text-[#C084FC] text-sm mb-6">Check out tonight's Jersey Club event at Club Excess, Newark NJ</p>
-                  <div className="inline-block px-4 py-2 rounded-xl text-xs font-bold text-white border border-[#9D00FF]/40"
+                  <Link to="/hot" onClick={onClose}
+                    className="inline-block px-4 py-2 rounded-xl text-xs font-bold text-white border border-[#9D00FF]/40 hover:border-[#9D00FF] transition-colors focus-visible:outline-2 focus-visible:outline-[#C084FC]"
                     style={{ background: '#2a0060' }}>
-                    🎫 RSVP: jerseyclub247.com/events
-                  </div>
+                    See this week’s Rising Now chart
+                  </Link>
                 </>
               ) : (
                 <>
-                  <div className="text-6xl mb-4">{brand.emoji}</div>
-                  <p className="text-[#9D00FF] text-xs font-bold tracking-[0.3em] mb-2">SPONSORED BY</p>
+                  <promo.Icon className="w-14 h-14 mx-auto mb-4 text-[#C084FC]" aria-hidden="true" />
                   <p className="text-3xl font-black text-white mb-3" style={{ textShadow: '0 0 20px #9D00FF' }}>
-                    {brand.name}
+                    {promo.name}
                   </p>
-                  <p className="text-[#C084FC] text-sm mb-6">{brand.tag}</p>
-                  <div className="flex justify-center gap-2">
-                    {[1, 2, 3, 4, 5].map(i => (
-                      <motion.div key={i}
-                        animate={{ scaleY: [0.3, 1, 0.3] }}
-                        transition={{ duration: 0.5, delay: i * 0.1, repeat: Infinity }}
-                        className="w-1.5 rounded-full"
-                        style={{ height: 32, background: `hsl(${270 + i * 15}, 100%, 60%)` }}
-                      />
-                    ))}
-                  </div>
+                  <p className="text-[#C084FC] text-sm mb-6">{promo.tag}</p>
+                  <Link to={promo.to} onClick={onClose}
+                    className="inline-block px-4 py-2 rounded-xl text-xs font-bold text-white border border-[#9D00FF]/40 hover:border-[#9D00FF] transition-colors focus-visible:outline-2 focus-visible:outline-[#C084FC]"
+                    style={{ background: '#2a0060' }}>
+                    Open {promo.name}
+                  </Link>
                 </>
               )}
             </div>
@@ -98,17 +95,17 @@ export function AdInterstitial({ visible, onClose, sponsorWord }: Props) {
             {/* Skip button */}
             <div className="px-4 py-3 flex items-center justify-between"
               style={{ background: '#0D001E', borderTop: '1px solid #2a0060' }}>
-              <span className="text-xs text-[#3B2F50]">Keeping Jersey Club alive</span>
+              <span className="text-xs text-[#8F82A8]">From Jersey Club Radio</span>
               <button
                 onClick={canSkip ? onClose : undefined}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#C084FC] ${
                   canSkip
                     ? 'text-white bg-[#9D00FF] hover:bg-[#B030FF] cursor-pointer'
                     : 'text-[#3B2F50] bg-[#1a003a] cursor-not-allowed'
                 }`}
               >
-                <X className="w-3 h-3" />
-                {canSkip ? 'Skip Ad' : `${countdown}s`}
+                <X className="w-3 h-3" aria-hidden="true" />
+                {canSkip ? 'Back to the game' : `${countdown}s`}
               </button>
             </div>
           </motion.div>

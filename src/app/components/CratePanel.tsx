@@ -98,7 +98,7 @@ export function CratePanel() {
                     <span className="text-[10px] font-black tracking-widest" style={{ color: '#fcf6ba' }}>24K GOLD LEGEND</span>
                   </div>
                 ) : (
-                  <p className="text-[10px] text-[#7B6F90]">{crateCount}/{GUEST_CRATE_LIMIT} SAVES · <span className="text-[#C084FC] cursor-pointer" onClick={openPaywall}>GO GOLD →</span></p>
+                  <p className="text-[10px] text-[#8F82A8]">{crateCount}/{GUEST_CRATE_LIMIT} SAVES · <span className="text-[#C084FC] cursor-pointer" onClick={openPaywall}>GO GOLD →</span></p>
                 )}
               </div>
               <button
@@ -112,7 +112,7 @@ export function CratePanel() {
             {/* Guest limit bar */}
             {!is24k && (
               <div className="px-4 py-2.5 border-b border-white/5">
-                <div className="flex justify-between text-[10px] text-[#7B6F90] mb-1.5">
+                <div className="flex justify-between text-[10px] text-[#8F82A8] mb-1.5">
                   <span>FREE SLOTS</span>
                   <span>{crateCount}/{GUEST_CRATE_LIMIT}</span>
                 </div>
@@ -170,7 +170,7 @@ export function CratePanel() {
                               ? formatTrackTitle(item.title, item.channelTitle).slice(0, 38) + '…'
                               : formatTrackTitle(item.title, item.channelTitle)}
                           </p>
-                          <p className="text-[10px] text-[#7B6F90] truncate">{formatArtistName(item.channelTitle)}</p>
+                          <p className="text-[10px] text-[#8F82A8] truncate">{formatArtistName(item.channelTitle)}</p>
                         </div>
 
                         {/* Play / Remove */}
@@ -207,7 +207,7 @@ export function CratePanel() {
               >
                 <button
                   onClick={openPaywall}
-                  className="w-full py-3 rounded-2xl font-black text-sm transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2"
+                  className="w-full py-3 rounded-2xl font-black text-sm transition hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2"
                   style={{ background: 'linear-gradient(135deg,#bf953f 0%,#fcf6ba 30%,#b38728 60%,#fbf5b7 100%)', color: '#2a1000', boxShadow: '0 0 16px rgba(191,149,63,0.35)' }}
                 >
                   <Disc3 className="w-4 h-4" />
@@ -226,7 +226,7 @@ export function CratePanel() {
                 <button
                   onClick={handleBillingPortal}
                   disabled={portalLoading}
-                  className="w-full py-2.5 rounded-xl font-bold text-xs transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 flex items-center justify-center gap-2"
+                  className="w-full py-2.5 rounded-xl font-bold text-xs transition hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 flex items-center justify-center gap-2"
                   style={{
                     background: 'rgba(191,149,63,0.12)',
                     border: '1px solid rgba(191,149,63,0.3)',
@@ -236,7 +236,7 @@ export function CratePanel() {
                   <Receipt className="w-3.5 h-3.5" />
                   {portalLoading ? 'OPENING PORTAL…' : 'MANAGE BILLING & RECEIPTS'}
                 </button>
-                <p className="text-center text-[10px] text-[#7B6F90] mt-1.5">
+                <p className="text-center text-[10px] text-[#8F82A8] mt-1.5">
                   View invoices · Download receipts · Secured by Paddle
                 </p>
               </div>

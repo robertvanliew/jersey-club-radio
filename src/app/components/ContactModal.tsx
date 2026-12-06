@@ -80,7 +80,7 @@ export function ContactModal() {
 
                 <ContactForm key={address} initialTopic={route.topic} subject={route.subject} />
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-4 pt-4 text-xs text-[#7B6F90]" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-4 pt-4 text-xs text-[#8F82A8]" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
                   <span>Prefer your own email?</span>
                   <a href={`mailto:${address}`} data-mail-app className="font-semibold text-[#C77DFF] hover:text-white">Open mail app</a>
                   <button type="button" onClick={copy} className="text-xs font-semibold text-[#C77DFF] hover:text-white flex items-center gap-1">

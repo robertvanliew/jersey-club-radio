@@ -47,7 +47,7 @@ export function MerchPopup({ visible, onClose, streak, discountCode, bossName }:
             style={{ border: `2px solid ${isBossReward ? '#FFD700' : '#FF0080'}`, boxShadow: `0 0 60px ${isBossReward ? '#FFD70060' : '#FF008060'}, 0 0 120px #9D00FF30` }}
           >
             <button onClick={onClose}
-              className="absolute top-3 right-3 z-10 w-7 h-7 rounded-full flex items-center justify-center text-[#7B6F90] hover:text-white transition-colors"
+              className="absolute top-3 right-3 z-10 w-7 h-7 rounded-full flex items-center justify-center text-[#8F82A8] hover:text-white transition-colors"
               style={{ background: '#1a003a' }}>
               <X className="w-4 h-4" />
             </button>
@@ -93,14 +93,14 @@ export function MerchPopup({ visible, onClose, streak, discountCode, bossName }:
                 style={{ background: '#1a003a', border: '1px dashed #9D00FF60' }}>
                 <span className="flex-1 text-white font-mono font-bold tracking-widest text-sm">{code}</span>
                 <button onClick={copy}
-                  className="w-7 h-7 rounded-lg flex items-center justify-center transition-all hover:scale-110"
+                  className="w-7 h-7 rounded-lg flex items-center justify-center transition hover:scale-110"
                   style={{ background: copied ? '#00AA44' : '#9D00FF' }}>
                   {copied ? <Check className="w-3.5 h-3.5 text-white" /> : <Copy className="w-3.5 h-3.5 text-white" />}
                 </button>
               </div>
 
               <a href={STORE_URL} target="_blank" rel="noreferrer"
-                className="block w-full py-3 rounded-xl font-bold text-white text-sm transition-all hover:scale-[1.02]"
+                className="block w-full py-3 rounded-xl font-bold text-white text-sm transition hover:scale-[1.02]"
                 style={{ background: isBossReward ? 'linear-gradient(135deg, #FFD700, #FF8800)' : 'linear-gradient(135deg, #9D00FF, #FF0080)', boxShadow: '0 0 20px #9D00FF60' }}>
                 Shop the Look →
               </a>

@@ -20,7 +20,7 @@ export function ContactPage() {
       <header className="p-4 md:p-5" style={CARD_STYLE}>
         <h1 className="text-2xl md:text-3xl font-black text-white">Work with Jersey Club Radio</h1>
         <p className="text-sm text-[#B9A6D6] mt-1">Advertising, bookings, press or anything else: send us a message and we'll get back to you.</p>
-        <p className="text-xs text-[#7B6F90] mt-2">Producers: to submit music, use the <Link to="/" className="text-[#C080FF] underline">Submit your track</Link> form on the homepage.</p>
+        <p className="text-xs text-[#8F82A8] mt-2">Producers: to submit music, use the <Link to="/" className="text-[#C080FF] underline">Submit your track</Link> form on the homepage.</p>
       </header>
 
       <section className="p-4 md:p-5 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2" style={CARD_STYLE} aria-label="Email us directly">
@@ -29,7 +29,7 @@ export function ContactPage() {
           ['Press', EMAILS.press], ['Music & submissions', EMAILS.music], ['Billing & refunds', EMAILS.refunds],
         ].map(([label, email]) => (
           <p key={email} className="text-xs text-[#9B8FB0]">
-            <span className="block text-[10px] font-black uppercase tracking-wider text-[#7B6F90]">{label}</span>
+            <span className="block text-[10px] font-black uppercase tracking-wider text-[#8F82A8]">{label}</span>
             <a href={`mailto:${email}`} className="text-[#C080FF] hover:text-white">{email}</a>
           </p>
         ))}

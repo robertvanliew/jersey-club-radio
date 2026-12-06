@@ -279,7 +279,7 @@ export function SpectrumAnalyzer({ isPlaying, className = '' }: SpectrumAnalyzer
                         style={{
                             background: isPlaying ? '#00FF77' : '#333',
                             boxShadow: isPlaying ? '0 0 4px #00FF77, 0 0 8px #00FF77' : 'none',
-                            transition: 'all 0.3s',
+                            transition: 'background 0.3s, box-shadow 0.3s',
                         }}
                     />
                     <span
@@ -325,7 +325,7 @@ export function SpectrumAnalyzer({ isPlaying, className = '' }: SpectrumAnalyzer
                     overflow: 'hidden',
                 }}
             >
-                <canvas
+                <canvas aria-hidden="true"
                     ref={canvasRef}
                     style={{ display: 'block', width: '100%', height: `${CANVAS_H}px` }}
                 />

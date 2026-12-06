@@ -97,7 +97,7 @@ export function SecretKeyModal() {
                   </div>
                   <button
                     onClick={handleCopy}
-                    className="flex items-center gap-2 mx-auto px-4 py-2 rounded-xl text-xs font-bold transition-all hover:scale-105 active:scale-95"
+                    className="flex items-center gap-2 mx-auto px-4 py-2 rounded-xl text-xs font-bold transition hover:scale-105 active:scale-95"
                     style={{
                       background: copied ? 'rgba(0,200,100,0.2)' : 'rgba(191,149,63,0.2)',
                       color: copied ? '#00c864' : '#fcf6ba',
@@ -122,7 +122,7 @@ export function SecretKeyModal() {
 
                 <button
                   onClick={closeSecretKeyModal}
-                  className="w-full py-3 rounded-2xl font-black text-sm transition-all hover:scale-[1.02] active:scale-[0.98]"
+                  className="w-full py-3 rounded-2xl font-black text-sm transition hover:scale-[1.02] active:scale-[0.98]"
                   style={{ background: 'linear-gradient(135deg, #bf953f, #fcf6ba)', color: '#2a1000' }}
                 >
                   LET'S GO — OPEN MY CRATE 🎶

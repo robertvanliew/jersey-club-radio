@@ -94,8 +94,8 @@ const MobileProgressBar = React.memo(function MobileProgressBar({ inCrate, is24k
         </div>
       </div>
       <div className="flex justify-between mt-1">
-        <span className="font-mono" style={{ fontSize: 10, color: 'rgba(255,255,255,0.25)' }}>{formatTime(progress)}</span>
-        <span className="font-mono" style={{ fontSize: 10, color: 'rgba(255,255,255,0.25)' }}>{formatTime(duration)}</span>
+        <span className="font-mono" style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{formatTime(progress)}</span>
+        <span className="font-mono" style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{formatTime(duration)}</span>
       </div>
     </div>
   );
@@ -104,7 +104,7 @@ const MobileProgressBar = React.memo(function MobileProgressBar({ inCrate, is24k
 const TimeCode = React.memo(function TimeCode({ isFetchingMore }: { isFetchingMore: boolean }) {
   const { progress, duration } = usePlayerProgress();
   return (
-    <div className="flex items-center gap-2 text-[10px] text-[#5B4F70] font-mono">
+    <div className="flex items-center gap-2 text-[11px] text-[#9B8FB0] font-mono tabular-nums">
       <span>{formatTime(progress)}</span>
       <span>/</span>
       <span>{formatTime(duration)}</span>
@@ -241,7 +241,7 @@ export function Player() {
                 onClick={togglePlay}
                 disabled={!playerReady}
                 aria-label={isPlaying ? 'Pause' : 'Play'}
-                className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${playerReady
+                className={`w-10 h-10 rounded-full flex items-center justify-center transition ${playerReady
                   ? 'bg-[#9D00FF] hover:bg-[#B030FF] shadow-[0_0_16px_rgba(157,0,255,0.5)] hover:shadow-[0_0_24px_rgba(157,0,255,0.7)] active:scale-95'
                   : 'bg-[#2a0060] cursor-not-allowed'
                   }`}
@@ -280,7 +280,7 @@ export function Player() {
                 onClick={handleCrate}
                 whileTap={{ scale: 0.85 }}
                 aria-label={inCrate ? 'Remove from crate' : 'Add to crate'}
-                className="flex items-center justify-center w-8 h-8 rounded-full transition-all"
+                className="flex items-center justify-center w-8 h-8 rounded-full transition"
                 style={{
                   background: inCrate ? 'rgba(191,149,63,0.15)' : 'transparent',
                   border: `1px solid ${inCrate ? 'rgba(191,149,63,0.3)' : 'transparent'}`,
@@ -298,30 +298,30 @@ export function Player() {
             <button
               onClick={() => setIsBrowserOpen(true)}
               title="Browse tracks"
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full transition-all hover:scale-105 active:scale-95"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full transition hover:scale-105 active:scale-95"
               style={{
                 background: isBrowserOpen ? 'rgba(157,0,255,0.25)' : 'rgba(26,0,58,0.8)',
                 border: `1px solid ${isBrowserOpen ? 'rgba(157,0,255,0.7)' : 'rgba(42,0,96,0.8)'}`,
-                color: isBrowserOpen ? '#C084FC' : '#5B4F70',
+                color: isBrowserOpen ? '#C084FC' : '#9B8FB0',
               }}
             >
               <ListMusic className="w-3.5 h-3.5" />
-              <span className="text-[10px] font-semibold uppercase tracking-wider hidden xl:block">Browse</span>
+              <span className="text-[11px] font-semibold hidden xl:block">Browse</span>
             </button>
 
             <Visualizer isPlaying={isPlaying} barCount={20} height={36} className="hidden md:flex" />
 
             <div className="flex items-center gap-2">
-              <button onClick={() => setVolume(volume === 0 ? 80 : 0)} className="text-[#5B4F70] hover:text-white transition-colors">
+              <button onClick={() => setVolume(volume === 0 ? 80 : 0)} aria-label={volume === 0 ? "Unmute" : "Mute"} className="text-[#9B8FB0] hover:text-white transition-colors">
                 <VolumeIcon className="w-4 h-4" />
               </button>
               <input
-                type="range" min={0} max={100} value={volume}
+                type="range" min={0} max={100} value={volume} aria-label="Volume"
                 onChange={e => setVolume(Number(e.target.value))}
                 className="w-20 accent-[#9D00FF] cursor-pointer"
               />
             </div>
-            <div className="hidden lg:block text-[10px] text-[#3B2F50] whitespace-nowrap">
+            <div className="hidden lg:block text-[11px] text-[#8F82A8] tabular-nums whitespace-nowrap">
               {currentIndex + 1} / {tracks.length}
             </div>
           </div>

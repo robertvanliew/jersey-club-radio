@@ -58,7 +58,7 @@ const BADGE_CONFIG = {
 // ─── Social Icons ─────────────────────────────────────────────────────────────
 function InstagramIcon() {
     return (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
             <circle cx="12" cy="12" r="5" />
             <circle cx="17.5" cy="6.5" r="1.5" fill="currentColor" stroke="none" />
@@ -68,7 +68,7 @@ function InstagramIcon() {
 
 function TwitterIcon() {
     return (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
             <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
         </svg>
     );
@@ -76,7 +76,7 @@ function TwitterIcon() {
 
 function SoundCloudIcon() {
     return (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
             <path d="M1 18V11l.5-1 .5 1v7zm3 0V8.5l.5-1 .5 1V18zm3 0V6l.5-1.5L8 6v12zm3 0V4l.5-2 .5 2v14zm3.5 0c2.5 0 4.5-2 4.5-4.5S16 9 13.5 9H13V18z" />
         </svg>
     );
@@ -84,7 +84,7 @@ function SoundCloudIcon() {
 
 function SpotifyIcon() {
     return (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" />
         </svg>
     );
@@ -92,7 +92,7 @@ function SpotifyIcon() {
 
 function YouTubeIcon() {
     return (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
             <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
         </svg>
     );
@@ -100,7 +100,7 @@ function YouTubeIcon() {
 
 function TikTokIcon() {
     return (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
             <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.75a8.28 8.28 0 0 0 4.83 1.55V6.87a4.85 4.85 0 0 1-1.07-.18z" />
         </svg>
     );
@@ -108,7 +108,7 @@ function TikTokIcon() {
 
 function PatreonIcon() {
     return (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
             <path d="M22.957 7.21c-.004-3.064-2.391-5.576-5.191-6.482-3.478-1.125-8.064-.962-11.384.604C2.357 3.13 1.08 7.255 1.042 11.458c-.046 5.061 1.488 11.536 7.216 12.38 5.767.85 8.163-4.707 9.872-9.13 1.107-2.868 4.84-5.064 4.827-7.498zM5.568 21.057c-2.454.01-4.524-1.89-4.524-4.526V4.492c.005-2.58 1.996-4.492 4.407-4.492h.117c2.51-.01 4.5 1.94 4.5 4.542v12.012c0 2.457-1.921 4.482-4.417 4.5l-.083.003z" />
         </svg>
     );
@@ -149,7 +149,7 @@ function ArtistCard({ artist, index }: { artist: ArtistProfile; index: number })
             className="group relative cursor-pointer"
         >
             <div
-                className="relative rounded-2xl overflow-hidden transition-all duration-300 group-hover:-translate-y-1"
+                className="relative rounded-2xl overflow-hidden transition duration-300 group-hover:-translate-y-1"
                 style={{
                     background: 'rgba(10, 7, 22, 0.85)',
                     border: `1px solid ${badge ? badge.borderColor : 'rgba(110, 50, 190, 0.15)'}`,
@@ -225,7 +225,8 @@ function ArtistCard({ artist, index }: { artist: ArtistProfile; index: number })
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         onClick={(e) => e.stopPropagation()}
-                                        className="text-[#3B2F50] hover:text-[#9D7FFF] transition-colors duration-300"
+                                        className="text-[#9B8FB0] hover:text-[#C084FC] transition-colors duration-300"
+                                        aria-label={platform}
                                         title={platform}
                                     >
                                         <Icon />
@@ -292,7 +293,7 @@ export function Artists() {
                         <button
                             key={f.key}
                             onClick={() => setFilter(f.key)}
-                            className="px-3 py-1.5 rounded-lg text-[9px] font-black tracking-widest uppercase transition-all"
+                            className="px-3 py-1.5 rounded-lg text-[9px] font-black tracking-widest uppercase transition"
                             style={{
                                 background: filter === f.key ? `${f.color}15` : 'transparent',
                                 color: filter === f.key ? f.color : '#3B2F50',

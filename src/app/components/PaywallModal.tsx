@@ -117,7 +117,7 @@ export function PaywallModal() {
                       <button
                         key={t}
                         onClick={() => { setTab(t); setClaimError(''); }}
-                        className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${tab === t ? 'text-white' : 'text-[#6B5F80]'}`}
+                        className={`flex-1 py-2 rounded-lg text-xs font-bold transition ${tab === t ? 'text-white' : 'text-[#6B5F80]'}`}
                         style={tab === t ? { background: 'linear-gradient(135deg, #1a0040, #250055)', boxShadow: '0 0 8px rgba(157,0,255,0.3)' } : {}}
                       >
                         {t === 'upgrade' ? '⭐ GO 24K — $7.99' : '🔑 I HAVE A KEY'}
@@ -152,7 +152,7 @@ export function PaywallModal() {
                       <div className="rounded-2xl p-4 mb-3" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(191,149,63,0.3)' }}>
                         <div className="flex items-baseline gap-2 mb-1">
                           <span className="text-3xl font-black text-white">$7.99</span>
-                          <span className="text-[#7B6F90] text-sm">one-time · lifetime access</span>
+                          <span className="text-[#8F82A8] text-sm">one-time · lifetime access</span>
                         </div>
                         <p className="text-[10px] text-[#6B5F80]">No subscription. No account. No email required.</p>
                       </div>
@@ -160,7 +160,7 @@ export function PaywallModal() {
                       <button
                         onClick={handleCheckout}
                         disabled={checkoutLoading}
-                        className="w-full py-3.5 rounded-2xl font-black text-sm transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60"
+                        className="w-full py-3.5 rounded-2xl font-black text-sm transition hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60"
                         style={{ background: 'linear-gradient(135deg, #bf953f 0%, #fcf6ba 30%, #b38728 60%, #fbf5b7 100%)', color: '#2a1000', boxShadow: '0 0 20px rgba(191,149,63,0.5)' }}
                       >
                         {checkoutLoading ? 'OPENING CHECKOUT...' : '⭐ GO 24K GOLD — $7.99'}
@@ -194,13 +194,13 @@ export function PaywallModal() {
                         </p>
                         <div className="flex items-center gap-2 mb-1">
                           <Lock className="w-3.5 h-3.5 text-[#C084FC]" />
-                          <span className="text-xs text-[#7B6F90] font-mono">Format: J-CLUB-XXXX-XXXX-XXXX</span>
+                          <span className="text-xs text-[#8F82A8] font-mono">Format: J-CLUB-XXXX-XXXX-XXXX</span>
                         </div>
                         <input
                           value={secretInput}
                           onChange={e => { setSecretInput(e.target.value.toUpperCase()); setClaimError(''); }}
                           placeholder="J-CLUB-????-????-????"
-                          className="w-full px-4 py-3 rounded-xl text-sm font-mono text-white placeholder-[#4B3F60] outline-none transition-all"
+                          className="w-full px-4 py-3 rounded-xl text-sm font-mono text-white placeholder-[#4B3F60] outline-none transition"
                           style={{ background: 'rgba(255,255,255,0.06)', border: `1px solid ${claimError ? 'rgba(255,80,80,0.5)' : 'rgba(157,0,255,0.3)'}` }}
                         />
                         {claimError && <p className="text-red-400 text-xs mt-1.5">{claimError}</p>}
@@ -209,7 +209,7 @@ export function PaywallModal() {
                       <button
                         onClick={handleClaim}
                         disabled={claimLoading || !secretInput.trim()}
-                        className="w-full py-3.5 rounded-2xl font-black text-sm transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
+                        className="w-full py-3.5 rounded-2xl font-black text-sm transition hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
                         style={{ background: 'linear-gradient(135deg, #1a0040, #9D00FF)', color: 'white', boxShadow: '0 0 16px rgba(157,0,255,0.4)' }}
                       >
                         {claimLoading ? 'VERIFYING...' : '🔑 CLAIM THIS DEVICE'}

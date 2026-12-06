@@ -46,7 +46,7 @@ export function BedSqueak() {
     <article className="max-w-3xl mx-auto w-full pb-10 flex flex-col gap-5">
       <header className="p-5 md:p-7" style={CARD_STYLE}>
         <h1 className="text-2xl md:text-4xl font-black text-white leading-tight">{p.heading}</h1>
-        <p className="text-xs text-[#7B6F90] mt-2">By <a href="https://robertvanliew.com" target="_blank" rel="author noopener" className="text-[#C080FF] hover:text-white">Robert Van Liew</a> · Last updated {fmtDate(p.updated)}</p>
+        <p className="text-xs text-[#8F82A8] mt-2">By <a href="https://robertvanliew.com" target="_blank" rel="author noopener" className="text-[#C080FF] hover:text-white">Robert Van Liew</a> · Last updated {fmtDate(p.updated)}</p>
         <p className="text-sm md:text-base text-[#D9D0E8] leading-relaxed mt-4">{p.answer}</p>
       </header>
 
@@ -91,7 +91,7 @@ export function BedSqueak() {
       </section>
 
       <footer className="p-5 md:p-6 text-sm" style={CARD_STYLE}>
-        <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-[#7B6F90] mb-2">Sources</h2>
+        <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-[#8F82A8] mb-2">Sources</h2>
         <ul className="flex flex-col gap-1">{p.sources.map(s => <li key={s.url}><a href={s.url} target="_blank" rel="noopener" className="text-[#C77DFF] hover:text-white">{s.name}</a></li>)}</ul>
         <div className="flex flex-wrap gap-x-5 gap-y-2 mt-5 pt-4" style={{ borderTop: '1px solid rgba(157,0,255,0.15)' }}>
           {p.related.map(([to, label]) => <Link key={to} to={to} className="font-semibold text-[#C77DFF] hover:text-white">{label} →</Link>)}

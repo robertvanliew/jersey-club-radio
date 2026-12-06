@@ -100,7 +100,7 @@ export function Games() {
           <h1 className="text-3xl md:text-4xl font-black text-white mb-3" style={{ textShadow: '0 0 40px #9D00FF60' }}>
             Play. Win. Rep the Culture.
           </h1>
-          <p className="text-[#7B6F90] text-sm max-w-lg mx-auto">
+          <p className="text-[#8F82A8] text-sm max-w-lg mx-auto">
             Five games, one Guest ID, one global leaderboard. No login needed — just play.
           </p>
           {profile && (
@@ -109,7 +109,7 @@ export function Games() {
               <User className="w-3 h-3 text-[#9D00FF]" />
               <span className="text-[#C084FC] font-bold">{profile.id}</span>
               <span className="text-[#3B2F50]">·</span>
-              <span className="text-[#7B6F90]">{profile.totalScore.toLocaleString()} pts</span>
+              <span className="text-[#8F82A8]">{profile.totalScore.toLocaleString()} pts</span>
             </div>
           )}
         </div>
@@ -125,7 +125,7 @@ export function Games() {
               className="h-full"
             >
               <Link to={g.path} className="block group h-full">
-                <div className="rounded-2xl p-5 transition-all duration-200 group-hover:scale-[1.02] flex flex-col h-full"
+                <div className="rounded-2xl p-5 transition duration-200 group-hover:scale-[1.02] flex flex-col h-full"
                   style={{
                     background: 'linear-gradient(135deg, #0D001E, #1a003a)',
                     border: `1.5px solid ${g.color}40`,
@@ -134,7 +134,7 @@ export function Games() {
                   <div className="text-4xl mb-3">{g.emoji}</div>
                   <p className="text-white font-black text-lg mb-0.5">{g.title}</p>
                   <p className="text-xs font-bold mb-2" style={{ color: g.color }}>{g.subtitle}</p>
-                  <p className="text-[#7B6F90] text-xs mb-3 leading-relaxed">{g.desc}</p>
+                  <p className="text-[#8F82A8] text-xs mb-3 leading-relaxed">{g.desc}</p>
                   <div className="flex flex-wrap gap-1 mb-3">
                     {g.tags.map(t => (
                       <span key={t} className="px-2 py-0.5 rounded-full text-[10px] font-bold"
@@ -152,7 +152,7 @@ export function Games() {
                       </span>
                     </div>
                   )}
-                  <div className="w-full text-center py-2 rounded-xl text-xs font-black text-white transition-all group-hover:opacity-90"
+                  <div className="w-full text-center py-2 rounded-xl text-xs font-black text-white transition group-hover:opacity-90"
                     style={{ background: `linear-gradient(135deg, ${g.color}90, ${g.color}60)` }}>
                     PLAY NOW →
                   </div>
@@ -170,7 +170,7 @@ export function Games() {
           className="mb-8"
         >
           <Link to="/games/beat-maker" className="block group">
-            <div className="rounded-2xl p-5 transition-all duration-200 group-hover:scale-[1.01]"
+            <div className="rounded-2xl p-5 transition duration-200 group-hover:scale-[1.01]"
               style={{
                 background: 'linear-gradient(135deg, #0D001E, #2a0040, #1a003a)',
                 border: '1.5px solid #FF008040',
@@ -187,7 +187,7 @@ export function Games() {
                     <p className="text-xs font-bold text-[#FF0080]">Jersey Club Studio</p>
                   </div>
                 </div>
-                <p className="text-[#7B6F90] text-sm leading-relaxed">
+                <p className="text-[#8F82A8] text-sm leading-relaxed">
                   Create your own Jersey Club beats with 16 drum pads, step sequencer, and BPM control. Features authentic sounds and works on any device.
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -198,11 +198,11 @@ export function Games() {
                     </span>
                   ))}
                 </div>
-                <div className="hidden md:block text-center py-2 px-6 rounded-xl text-xs font-black text-white transition-all group-hover:opacity-90 flex-shrink-0"
+                <div className="hidden md:block text-center py-2 px-6 rounded-xl text-xs font-black text-white transition group-hover:opacity-90 flex-shrink-0"
                   style={{ background: 'linear-gradient(135deg, #FF008090, #9D00FF60)' }}>
                   OPEN STUDIO →
                 </div>
-                <div className="md:hidden w-full text-center py-3 px-6 rounded-xl text-xs font-black text-white transition-all"
+                <div className="md:hidden w-full text-center py-3 px-6 rounded-xl text-xs font-black text-white transition"
                   style={{ background: 'linear-gradient(135deg, #FF008090, #9D00FF60)' }}>
                   OPEN STUDIO →
                 </div>
@@ -233,7 +233,7 @@ export function Games() {
           <div className="rounded-2xl p-5" style={{ background: 'linear-gradient(135deg, #1a0030, #0D001E)', border: '1px solid #9D00FF40' }}>
             <Shirt className="w-6 h-6 text-[#9D00FF] mb-3" />
             <p className="text-white font-black text-base mb-1">Official Jersey Merch</p>
-            <p className="text-[#7B6F90] text-xs mb-4">Win hot streaks in Spades to unlock exclusive discount codes. Up to 38% off right now!</p>
+            <p className="text-[#8F82A8] text-xs mb-4">Win hot streaks in Spades to unlock exclusive discount codes. Up to 38% off right now!</p>
             <Link to="/merch"
               className="block w-full text-center py-2.5 rounded-xl font-bold text-white text-sm"
               style={{ background: 'linear-gradient(135deg, #9D00FF, #FF0080)' }}>

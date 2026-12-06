@@ -47,10 +47,10 @@ export function BpmTool() {
     <article className="max-w-3xl mx-auto w-full pb-10 flex flex-col gap-5">
       <header className="p-5 md:p-7" style={CARD_STYLE}>
         <h1 className="text-2xl md:text-4xl font-black text-white leading-tight">{p.heading}</h1>
-        <p className="text-xs text-[#7B6F90] mt-2">By <a href="https://robertvanliew.com" target="_blank" rel="author noopener" className="text-[#C080FF] hover:text-white">Robert Van Liew</a> · Last updated {fmtDate(p.updated)}</p>
+        <p className="text-xs text-[#8F82A8] mt-2">By <a href="https://robertvanliew.com" target="_blank" rel="author noopener" className="text-[#C080FF] hover:text-white">Robert Van Liew</a> · Last updated {fmtDate(p.updated)}</p>
         <p className="text-sm md:text-base text-[#D9D0E8] leading-relaxed mt-4">{p.answer}</p>
         <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-5 gap-y-2 text-sm mt-4">
-          {p.ranges.map(([k, v]) => <div key={k} className="contents"><dt className="text-[#7B6F90] font-semibold">{k}</dt><dd className="text-white whitespace-nowrap text-right">{v}</dd></div>)}
+          {p.ranges.map(([k, v]) => <div key={k} className="contents"><dt className="text-[#8F82A8] font-semibold">{k}</dt><dd className="text-white whitespace-nowrap text-right">{v}</dd></div>)}
         </dl>
       </header>
 
@@ -64,8 +64,8 @@ export function BpmTool() {
             TAP
           </button>
           <div className="text-center sm:text-left">
-            <p className="text-5xl md:text-6xl font-black text-white tabular-nums" aria-live="polite">{bpm ? Math.round(bpm) : '--'}<span className="text-lg text-[#7B6F90] ml-2">BPM</span></p>
-            <p className="text-xs text-[#7B6F90] mt-1">{count < 3 ? `Tap ${3 - count} more time${3 - count === 1 ? '' : 's'}` : `${count} taps`}</p>
+            <p className="text-5xl md:text-6xl font-black text-white tabular-nums" aria-live="polite">{bpm ? Math.round(bpm) : '--'}<span className="text-lg text-[#8F82A8] ml-2">BPM</span></p>
+            <p className="text-xs text-[#8F82A8] mt-1">{count < 3 ? `Tap ${3 - count} more time${3 - count === 1 ? '' : 's'}` : `${count} taps`}</p>
             <button onClick={reset} className="mt-2 text-xs font-semibold text-[#C77DFF] hover:text-white inline-flex items-center gap-1"><RotateCcw className="w-3 h-3" /> Reset</button>
           </div>
         </div>
@@ -103,7 +103,7 @@ export function BpmTool() {
       </section>
 
       <footer className="p-5 md:p-6 text-sm" style={CARD_STYLE}>
-        <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-[#7B6F90] mb-2">Sources</h2>
+        <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-[#8F82A8] mb-2">Sources</h2>
         <ul className="flex flex-col gap-1">{p.sources.map(s => <li key={s.url}><a href={s.url} target="_blank" rel="noopener" className="text-[#C77DFF] hover:text-white">{s.name}</a></li>)}</ul>
         <div className="flex flex-wrap gap-x-5 gap-y-2 mt-5 pt-4" style={{ borderTop: '1px solid rgba(157,0,255,0.15)' }}>
           {p.related.map(([to, label]) => <Link key={to} to={to} className="font-semibold text-[#C77DFF] hover:text-white">{label} →</Link>)}

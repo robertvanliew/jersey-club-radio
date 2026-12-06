@@ -397,10 +397,10 @@ export function JerseyClubArticles() {
                             {art.internal ? (
                                 <Link
                                     to={art.internal}
-                                    className="inline-flex items-center gap-1.5 text-[10px] font-black tracking-[0.16em] uppercase px-4 py-2 rounded-full hover:scale-105 transition-transform"
-                                    style={{ color: '#fff', background: `linear-gradient(135deg, ${p.border}, ${p.border}CC)`, boxShadow: `0 0 20px ${p.glow}` }}
+                                    className="inline-flex items-center gap-1.5 text-xs font-black px-4 py-2 rounded-full hover:scale-105 transition-transform"
+                                    style={{ color: '#fff', background: 'rgba(6,0,15,0.9)', border: `1px solid ${p.border}`, boxShadow: `0 0 20px ${p.glow}` }}
                                 >
-                                    Read Article
+                                    Read article
                                     <ArrowRight className="w-3 h-3" />
                                 </Link>
                             ) : isReal && (
@@ -408,10 +408,10 @@ export function JerseyClubArticles() {
                                     href={art.url}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1.5 text-[10px] font-black tracking-[0.16em] uppercase px-4 py-2 rounded-full"
+                                    className="inline-flex items-center gap-1.5 text-xs font-black px-4 py-2 rounded-full"
                                     style={{
                                         color: '#fff',
-                                        background: `linear-gradient(135deg, ${p.border}, ${p.border}CC)`,
+                                        background: 'rgba(6,0,15,0.9)', border: `1px solid ${p.border}`,
                                         boxShadow: `0 0 20px ${p.glow}`,
                                         transition: 'background 0.85s ease',
                                     }}
@@ -419,7 +419,7 @@ export function JerseyClubArticles() {
                                     whileTap={{ scale: 0.94 }}
                                     transition={{ duration: 0.16 }}
                                 >
-                                    Read Article
+                                    Read article
                                     <ExternalLink className="w-3 h-3" />
                                 </motion.a>
                             )}
@@ -499,7 +499,7 @@ export function JerseyClubArticles() {
                                         <span className={`block text-sm font-bold leading-snug mt-0.5 transition-colors ${active ? 'text-white' : 'text-[#B9A6D6] group-hover:text-white'}`}>
                                             {a.title}
                                         </span>
-                                        <span className="block text-[10px] text-[#6E6088] mt-0.5">
+                                        <span className="block text-[11px] text-[#9B8FB0] mt-0.5">
                                             {a.source}{fmtDate(a.published_date) ? ` · ${fmtDate(a.published_date)}` : ''}
                                         </span>
                                     </span>

@@ -149,7 +149,7 @@ export function DanceVideos() {
         <div className="flex items-center gap-3 mb-6">
           <Link
             to="/"
-            className="w-9 h-9 rounded-xl flex items-center justify-center transition-all hover:scale-105"
+            className="w-9 h-9 rounded-xl flex items-center justify-center transition hover:scale-105"
             style={{ background: '#1a003a', border: '1px solid #9D00FF40' }}
           >
             <ArrowLeft className="w-4 h-4 text-[#C084FC]" />
@@ -163,14 +163,14 @@ export function DanceVideos() {
             >
               Dance Shorts
             </h1>
-            <p className="text-xs text-[#7B6F90] mt-0.5">
+            <p className="text-xs text-[#8F82A8] mt-0.5">
               Jersey Club dance shorts &middot; auto-updates every 2 hours &middot; newest first
             </p>
           </div>
           <button
             onClick={() => fetchVideos(true)}
             disabled={refreshing}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all hover:scale-105 disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition hover:scale-105 disabled:opacity-50"
             style={{ background: '#1a003a', border: '1px solid #9D00FF40', color: '#C084FC' }}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
@@ -259,7 +259,7 @@ export function DanceVideos() {
           <div className="text-center py-20">
             <p className="text-5xl mb-4">💃</p>
             <p className="text-white font-black text-lg mb-2">NO SHORTS YET</p>
-            <p className="text-[#7B6F90] text-sm mb-4">
+            <p className="text-[#8F82A8] text-sm mb-4">
               Hit refresh to pull the latest Jersey Club dance shorts.
             </p>
             <button
@@ -367,7 +367,7 @@ function ShortsCard({
 
   return (
     <div
-      className="rounded-2xl overflow-hidden transition-all duration-300"
+      className="rounded-2xl overflow-hidden transition duration-300"
       style={{
         background: '#0D001E',
         border: isPlaying ? '1.5px solid #C084FC80' : '1.5px solid #9D00FF20',
@@ -403,7 +403,7 @@ function ShortsCard({
             {/* Stop button */}
             <button
               onClick={onTogglePlay}
-              className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full flex items-center justify-center transition-all hover:scale-110"
+              className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full flex items-center justify-center transition hover:scale-110"
               style={{ background: '#000000CC', backdropFilter: 'blur(8px)' }}
             >
               <Square className="w-3 h-3 text-white fill-white" />
@@ -435,7 +435,7 @@ function ShortsCard({
                   className="relative z-10 group flex flex-col items-center gap-3 transition-transform hover:scale-105"
                 >
                   <div
-                    className="w-16 h-16 rounded-full flex items-center justify-center transition-all group-hover:scale-110"
+                    className="w-16 h-16 rounded-full flex items-center justify-center transition group-hover:scale-110"
                     style={{
                       background: 'linear-gradient(135deg, #9D00FF, #C084FC)',
                       boxShadow: '0 0 30px #C084FC60, 0 0 60px #9D00FF30',
@@ -464,7 +464,7 @@ function ShortsCard({
                 {/* Close / back to thumbnail */}
                 <button
                   onClick={onTogglePlay}
-                  className="relative z-10 mt-4 px-4 py-1.5 rounded-full text-[10px] font-bold text-[#7B6F90] transition-colors hover:text-white"
+                  className="relative z-10 mt-4 px-4 py-1.5 rounded-full text-[10px] font-bold text-[#8F82A8] transition-colors hover:text-white"
                   style={{ background: '#ffffff10', border: '1px solid #ffffff15' }}
                 >
                   CLOSE

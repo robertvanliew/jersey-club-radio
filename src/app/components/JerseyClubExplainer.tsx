@@ -22,7 +22,7 @@ export function JerseyClubExplainer() {
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm self-start">
           {e.facts.map(([k, v]) => (
             <div key={k} className="contents">
-              <dt className="text-[#7B6F90] font-semibold">{k}</dt>
+              <dt className="text-[#8F82A8] font-semibold">{k}</dt>
               <dd className="text-white">{v}</dd>
             </div>
           ))}

@@ -45,7 +45,7 @@ const BADGE_CONFIG: Record<string, { label: string; icon: any; color: string; gl
 // ─── Social Icons (inline SVGs) ───────────────────────────────────────────────
 function InstagramIcon() {
     return (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
             <circle cx="12" cy="12" r="5" />
             <circle cx="17.5" cy="6.5" r="1.5" fill="currentColor" stroke="none" />
@@ -55,7 +55,7 @@ function InstagramIcon() {
 
 function TwitterIcon() {
     return (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
             <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
         </svg>
     );
@@ -63,7 +63,7 @@ function TwitterIcon() {
 
 function SoundCloudIcon() {
     return (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
             <path d="M1 18V11l.5-1 .5 1v7zm3 0V8.5l.5-1 .5 1V18zm3 0V6l.5-1.5L8 6v12zm3 0V4l.5-2 .5 2v14zm3.5 0c2.5 0 4.5-2 4.5-4.5S16 9 13.5 9H13V18z" />
         </svg>
     );
@@ -71,7 +71,7 @@ function SoundCloudIcon() {
 
 function SpotifyIcon() {
     return (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" />
         </svg>
     );
@@ -79,7 +79,7 @@ function SpotifyIcon() {
 
 function YouTubeIcon() {
     return (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
             <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
         </svg>
     );
@@ -87,7 +87,7 @@ function YouTubeIcon() {
 
 function TikTokIcon() {
     return (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
             <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.75a8.28 8.28 0 0 0 4.83 1.55V6.87a4.85 4.85 0 0 1-1.07-.18z" />
         </svg>
     );
@@ -95,7 +95,7 @@ function TikTokIcon() {
 
 function PatreonIcon() {
     return (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
             <path d="M22.957 7.21c-.004-3.064-2.391-5.576-5.191-6.482-3.478-1.125-8.064-.962-11.384.604C2.357 3.13 1.08 7.255 1.042 11.458c-.046 5.061 1.488 11.536 7.216 12.38 5.767.85 8.163-4.707 9.872-9.13 1.107-2.868 4.84-5.064 4.827-7.498zM5.568 21.057c-2.454.01-4.524-1.89-4.524-4.526V4.492c.005-2.58 1.996-4.492 4.407-4.492h.117c2.51-.01 4.5 1.94 4.5 4.542v12.012c0 2.457-1.921 4.482-4.417 4.5l-.083.003z" />
         </svg>
     );
@@ -201,7 +201,7 @@ function DirectorClapperBadge({ size = 32 }: { size?: number }) {
                 filter: 'drop-shadow(0 4px 6px rgba(0,0,0,1))'
             }}
         >
-            <svg viewBox="0 0 100 100" className="w-full h-full z-10" style={{ transform: 'scale(1.2)' }}>
+            <svg aria-hidden="true" viewBox="0 0 100 100" className="w-full h-full z-10" style={{ transform: 'scale(1.2)' }}>
                 <defs>
                     <linearGradient id="boardBase" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0%" stopColor="#27272A" />
@@ -279,7 +279,7 @@ function GlobalImpactBadge({ size = 32 }: { size?: number }) {
                 filter: 'drop-shadow(0 0 12px rgba(139, 92, 246, 0.45)) drop-shadow(0 4px 6px rgba(0,0,0,0.8))'
             }}
         >
-            <svg viewBox="0 0 100 100" className="w-full h-full z-10 block" style={{ transform: 'scale(1.2)' }}>
+            <svg aria-hidden="true" viewBox="0 0 100 100" className="w-full h-full z-10 block" style={{ transform: 'scale(1.2)' }}>
                 <defs>
                     <radialGradient id="globeSpace" cx="30%" cy="30%" r="70%">
                         <stop offset="0%" stopColor="#2E1065" /> {/* Highlight Purple */}
@@ -427,7 +427,7 @@ function VinylGlobeBadge({ size = 32 }: { size?: number }) {
                 height: size * 1.5,
             }}
         >
-            <svg viewBox="0 0 200 200" className="w-full h-full z-10 block">
+            <svg aria-hidden="true" viewBox="0 0 200 200" className="w-full h-full z-10 block">
                 <defs>
                     <linearGradient id="vgSpec1" x1="0.2" y1="0.2" x2="0.8" y2="0.8">
                         <stop offset="0%" stopColor="rgba(255,255,255,0.8)" />
@@ -581,7 +581,7 @@ function CaratCrateBadge({ size = 32 }: { size?: number }) {
                 filter: 'drop-shadow(0 4px 6px rgba(0,0,0,0.8)) drop-shadow(0 0 6px rgba(251, 191, 36, 0.3))'
             }}
         >
-            <svg viewBox="0 0 100 100" className="w-full h-full z-10 block" style={{ transform: 'scale(0.95)' }}>
+            <svg aria-hidden="true" viewBox="0 0 100 100" className="w-full h-full z-10 block" style={{ transform: 'scale(0.95)' }}>
                 <defs>
                     <linearGradient id="goldFront" x1="0" y1="0" x2="1" y2="1">
                         <stop offset="0%" stopColor="#FDE047" />    {/* Light Gold */}
@@ -669,7 +669,7 @@ function DAWTrackPlaqueBadge({ size = 64 }: { size?: number }) {
             className="group relative flex items-center justify-center pointer-events-auto transition-transform duration-300 ease-out hover:scale-[1.35] origin-top-right z-10"
             style={{ width: size, height: size }}
         >
-            <svg viewBox="0 0 100 120" className="w-full h-full" style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.7))' }}>
+            <svg aria-hidden="true" viewBox="0 0 100 120" className="w-full h-full" style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.7))' }}>
                 <defs>
                     <linearGradient id="jh-frame" x1="0" y1="0" x2="1" y2="1">
                         <stop offset="0%" stopColor="#2A2A2A" />
@@ -862,7 +862,7 @@ function ChartTopperDiamondBadge({ size = 32 }: { size?: number }) {
                 filter: 'drop-shadow(0 4px 6px rgba(0,0,0,0.8)) drop-shadow(0 0 10px rgba(168, 85, 247, 0.4))'
             }}
         >
-            <svg viewBox="0 0 100 100" className="w-full h-full z-10 block" style={{ transform: 'scale(0.95)' }}>
+            <svg aria-hidden="true" viewBox="0 0 100 100" className="w-full h-full z-10 block" style={{ transform: 'scale(0.95)' }}>
                 <defs>
                     <linearGradient id="platinumRim" x1="0" y1="0" x2="1" y2="1">
                         <stop offset="0%" stopColor="#FFFFFF" />
@@ -938,7 +938,7 @@ function GoldMicBadge({ size = 64 }: { size?: number }) {
             <img
                 src="/awards/msporsh-gold-mic.png"
                 alt="Golden Voice Microphone"
-                className="relative z-20 w-[95%] h-[95%] object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.9)] transition-all duration-500 ease-out group-hover:drop-shadow-[0_12px_24px_rgba(212,168,67,0.4)]"
+                className="relative z-20 w-[95%] h-[95%] object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.9)] transition duration-500 ease-out group-hover:drop-shadow-[0_12px_24px_rgba(212,168,67,0.4)]"
             />
         </div>
     );
@@ -958,7 +958,7 @@ function QueenCrownBadge({ size = 64 }: { size?: number }) {
             <img
                 src="/awards/msporsh-queen-crown.png"
                 alt="First Lady Crown"
-                className="relative z-20 w-[95%] h-[95%] object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.9)] transition-all duration-500 ease-out group-hover:drop-shadow-[0_12px_24px_rgba(220,38,38,0.4)]"
+                className="relative z-20 w-[95%] h-[95%] object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.9)] transition duration-500 ease-out group-hover:drop-shadow-[0_12px_24px_rgba(220,38,38,0.4)]"
             />
         </div>
     );
@@ -971,7 +971,7 @@ function BroadcastAntennaPlaqueBadge({ size = 64 }: { size?: number }) {
             className="group relative flex items-center justify-center pointer-events-auto transition-transform duration-300 ease-out hover:scale-[1.35] origin-top-right z-10"
             style={{ width: size, height: size }}
         >
-            <svg viewBox="0 0 100 120" className="w-full h-full" style={{ filter: 'drop-shadow(0 4px 6px rgba(0,0,0,0.8))' }}>
+            <svg aria-hidden="true" viewBox="0 0 100 120" className="w-full h-full" style={{ filter: 'drop-shadow(0 4px 6px rgba(0,0,0,0.8))' }}>
                 <defs>
                     <linearGradient id="taj-blue" x1="0" y1="0" x2="1" y2="1">
                         <stop offset="0%" stopColor="#0077FF" />
@@ -1399,7 +1399,7 @@ export function ArtistDetail() {
                             {/* Share button */}
                             <button
                                 onClick={handleShare}
-                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold tracking-wider uppercase transition-all duration-300 hover:scale-[1.03]"
+                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold tracking-wider uppercase transition duration-300 hover:scale-[1.03]"
                                 style={{
                                     background: shared ? 'rgba(0,255,136,0.08)' : 'rgba(255,255,255,0.04)',
                                     border: shared ? '1px solid rgba(0,255,136,0.4)' : '1px solid rgba(110,50,190,0.2)',
@@ -1424,18 +1424,18 @@ export function ArtistDetail() {
                                             href={getUrl(handle)}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold tracking-wider uppercase transition-all duration-300 hover:scale-[1.03]"
+                                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold tracking-wider uppercase transition duration-300 hover:scale-[1.03]"
                                             style={{
                                                 background: 'rgba(255,255,255,0.04)',
                                                 border: '1px solid rgba(110,50,190,0.15)',
-                                                color: '#5B4F70',
+                                                color: '#9B8FB0',
                                             }}
                                             onMouseEnter={e => {
                                                 (e.currentTarget as HTMLElement).style.color = '#9D7FFF';
                                                 (e.currentTarget as HTMLElement).style.borderColor = 'rgba(157,0,255,0.4)';
                                             }}
                                             onMouseLeave={e => {
-                                                (e.currentTarget as HTMLElement).style.color = '#5B4F70';
+                                                (e.currentTarget as HTMLElement).style.color = '#9B8FB0';
                                                 (e.currentTarget as HTMLElement).style.borderColor = 'rgba(110,50,190,0.15)';
                                             }}
                                         >
@@ -1543,7 +1543,7 @@ export function ArtistDetail() {
                                     animate={{ opacity: 1, x: 0 }}
                                     transition={{ delay: 0.3 + i * 0.04 }}
                                     onClick={handlePlay}
-                                    className={`flex items-center gap-3 p-2.5 rounded-xl transition-all duration-300 group cursor-pointer ${isActive ? 'bg-[#1a003a] border-[#9D00FF]/60' : ''}`}
+                                    className={`flex items-center gap-3 p-2.5 rounded-xl transition duration-300 group cursor-pointer ${isActive ? 'bg-[#1a003a] border-[#9D00FF]/60' : ''}`}
                                     style={{
                                         background: isActive ? '#1a003a' : 'rgba(10, 7, 22, 0.6)',
                                         border: `1px solid ${isActive ? 'rgba(157,0,255,0.6)' : 'rgba(110,50,190,0.08)'}`,
@@ -1589,7 +1589,7 @@ export function ArtistDetail() {
                                     <button
                                         onClick={handleCrate}
                                         title={inCrate ? 'Remove from crate' : 'Save to crate'}
-                                        className="flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center transition-all hover:scale-110 active:scale-95"
+                                        className="flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center transition hover:scale-110 active:scale-95"
                                         style={{ background: inCrate ? (is24k ? 'rgba(191,149,63,0.15)' : 'rgba(157,0,255,0.15)') : 'transparent' }}
                                     >
                                         <GoldVinylRecord

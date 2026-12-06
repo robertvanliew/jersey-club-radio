@@ -723,7 +723,7 @@ export function Checkers() {
         <div className="max-w-md mx-auto">
           <div className="flex items-center gap-3 mb-8">
             <Link to="/games"
-              className="w-9 h-9 rounded-xl flex items-center justify-center transition-all hover:scale-105"
+              className="w-9 h-9 rounded-xl flex items-center justify-center transition hover:scale-105"
               style={{ background: '#1a003a', border: '1px solid #9D00FF40' }}>
               <ArrowLeft className="w-4 h-4 text-[#C084FC]" />
             </Link>
@@ -737,7 +737,7 @@ export function Checkers() {
           {mode === 'menu' && (
             <div className="space-y-4">
               <button onClick={startAI}
-                className="w-full p-6 rounded-2xl text-left transition-all hover:scale-[1.02] group"
+                className="w-full p-6 rounded-2xl text-left transition hover:scale-[1.02] group"
                 style={{ background: 'linear-gradient(135deg, #1a003a, #0D001E)', border: '1px solid #9D00FF40' }}>
                 <div className="flex items-center gap-4">
                   <div className="w-14 h-14 rounded-xl flex items-center justify-center"
@@ -746,13 +746,13 @@ export function Checkers() {
                   </div>
                   <div>
                     <p className="text-white font-black text-lg">VS COMPUTER</p>
-                    <p className="text-[#7B6F90] text-sm">Play against the AI opponent</p>
+                    <p className="text-[#8F82A8] text-sm">Play against the AI opponent</p>
                   </div>
                 </div>
               </button>
 
               <button onClick={() => setMode('create')}
-                className="w-full p-6 rounded-2xl text-left transition-all hover:scale-[1.02]"
+                className="w-full p-6 rounded-2xl text-left transition hover:scale-[1.02]"
                 style={{ background: 'linear-gradient(135deg, #002a1a, #001a10)', border: '1px solid #00FF8840' }}>
                 <div className="flex items-center gap-4">
                   <div className="w-14 h-14 rounded-xl flex items-center justify-center"
@@ -767,7 +767,7 @@ export function Checkers() {
               </button>
 
               <button onClick={() => setMode('join')}
-                className="w-full p-6 rounded-2xl text-left transition-all hover:scale-[1.02]"
+                className="w-full p-6 rounded-2xl text-left transition hover:scale-[1.02]"
                 style={{ background: 'linear-gradient(135deg, #2a1a00, #1a1000)', border: '1px solid #FFB34740' }}>
                 <div className="flex items-center gap-4">
                   <div className="w-14 h-14 rounded-xl flex items-center justify-center"
@@ -786,15 +786,15 @@ export function Checkers() {
           {/* Create room */}
           {mode === 'create' && (
             <div className="space-y-4">
-              <button onClick={() => setMode('menu')} className="text-[#7B6F90] text-sm hover:text-white flex items-center gap-1">
+              <button onClick={() => setMode('menu')} className="text-[#8F82A8] text-sm hover:text-white flex items-center gap-1">
                 <ArrowLeft className="w-3 h-3" /> Back
               </button>
               <div className="rounded-2xl p-6 text-center" style={{ background: '#0D001E', border: '1px solid #00FF8840' }}>
                 <Users className="w-10 h-10 text-[#00FF88] mx-auto mb-3" />
                 <p className="text-white font-black text-lg mb-2">CREATE A ROOM</p>
-                <p className="text-[#7B6F90] text-sm mb-4">You'll play as <span className="text-[#FF4444] font-bold">Red</span> (moves first)</p>
+                <p className="text-[#8F82A8] text-sm mb-4">You'll play as <span className="text-[#FF4444] font-bold">Red</span> (moves first)</p>
                 <button onClick={createRoom}
-                  className="px-8 py-3 rounded-xl font-black text-sm transition-all hover:scale-105"
+                  className="px-8 py-3 rounded-xl font-black text-sm transition hover:scale-105"
                   style={{ background: 'linear-gradient(135deg, #00AA55, #008844)', color: '#fff' }}>
                   CREATE ROOM
                 </button>
@@ -806,13 +806,13 @@ export function Checkers() {
           {/* Join room */}
           {mode === 'join' && (
             <div className="space-y-4">
-              <button onClick={() => setMode('menu')} className="text-[#7B6F90] text-sm hover:text-white flex items-center gap-1">
+              <button onClick={() => setMode('menu')} className="text-[#8F82A8] text-sm hover:text-white flex items-center gap-1">
                 <ArrowLeft className="w-3 h-3" /> Back
               </button>
               <div className="rounded-2xl p-6" style={{ background: '#0D001E', border: '1px solid #FFB34740' }}>
                 <Wifi className="w-10 h-10 text-[#FFB347] mx-auto mb-3" />
                 <p className="text-white font-black text-lg mb-2 text-center">JOIN A ROOM</p>
-                <p className="text-[#7B6F90] text-sm mb-4 text-center">You'll play as <span className="font-bold" style={{ color: '#333' }}>Black</span></p>
+                <p className="text-[#8F82A8] text-sm mb-4 text-center">You'll play as <span className="font-bold" style={{ color: '#333' }}>Black</span></p>
                 <input
                   type="text"
                   placeholder="Enter room code"
@@ -823,7 +823,7 @@ export function Checkers() {
                   style={{ background: '#0a0018', border: '1px solid #FFB34740', color: '#FFB347', outline: 'none' }}
                 />
                 <button onClick={joinRoom}
-                  className="w-full mt-3 px-8 py-3 rounded-xl font-black text-sm transition-all hover:scale-105"
+                  className="w-full mt-3 px-8 py-3 rounded-xl font-black text-sm transition hover:scale-105"
                   style={{ background: 'linear-gradient(135deg, #CC8800, #AA7700)', color: '#fff' }}>
                   JOIN GAME
                 </button>
@@ -845,7 +845,7 @@ export function Checkers() {
         <div className="max-w-md mx-auto">
           <div className="flex items-center gap-3 mb-8">
             <button onClick={reset}
-              className="w-9 h-9 rounded-xl flex items-center justify-center transition-all hover:scale-105"
+              className="w-9 h-9 rounded-xl flex items-center justify-center transition hover:scale-105"
               style={{ background: '#1a003a', border: '1px solid #9D00FF40' }}>
               <ArrowLeft className="w-4 h-4 text-[#C084FC]" />
             </button>
@@ -862,14 +862,14 @@ export function Checkers() {
               className="w-12 h-12 mx-auto mb-4 rounded-full"
               style={{ border: '3px solid #0D001E', borderTopColor: '#00FF88' }}
             />
-            <p className="text-[#7B6F90] text-sm mb-6">Share this code with your opponent:</p>
+            <p className="text-[#8F82A8] text-sm mb-6">Share this code with your opponent:</p>
             <div className="flex items-center justify-center gap-3 mb-6">
               <div className="px-6 py-3 rounded-xl text-3xl font-black tracking-[0.4em]"
                 style={{ background: '#0a0018', border: '2px solid #00FF8860', color: '#00FF88' }}>
                 {roomCode}
               </div>
               <button onClick={copyCode}
-                className="w-10 h-10 rounded-xl flex items-center justify-center transition-all hover:scale-110"
+                className="w-10 h-10 rounded-xl flex items-center justify-center transition hover:scale-110"
                 style={{ background: '#00FF8820', border: '1px solid #00FF8840' }}>
                 {copied ? <Check className="w-4 h-4 text-[#00FF88]" /> : <Copy className="w-4 h-4 text-[#00FF88]" />}
               </button>
@@ -891,7 +891,7 @@ export function Checkers() {
         {/* Header */}
         <div className="flex items-center gap-3 mb-6">
           <button onClick={reset}
-            className="w-9 h-9 rounded-xl flex items-center justify-center transition-all hover:scale-105"
+            className="w-9 h-9 rounded-xl flex items-center justify-center transition hover:scale-105"
             style={{ background: '#1a003a', border: '1px solid #9D00FF40' }}>
             <ArrowLeft className="w-4 h-4 text-[#C084FC]" />
           </button>
@@ -900,7 +900,7 @@ export function Checkers() {
               style={{ textShadow: '0 0 20px #C084FC80, 0 0 40px #9D00FF40' }}>
               CHECKERS
             </h1>
-            <p className="text-xs text-[#7B6F90]">
+            <p className="text-xs text-[#8F82A8]">
               {isAI
                 ? 'You play Red (bottom) · AI plays Black (top)'
                 : `You play ${myColor === 'red' ? 'Red' : 'Black'} · vs ${opponentName}`
@@ -915,7 +915,7 @@ export function Checkers() {
             </div>
           )}
           <button onClick={reset}
-            className={`${isOnline ? '' : 'ml-auto'} flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all hover:scale-105`}
+            className={`${isOnline ? '' : 'ml-auto'} flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition hover:scale-105`}
             style={{ background: '#1a003a', border: '1px solid #9D00FF40', color: '#C084FC' }}>
             <RotateCcw className="w-3.5 h-3.5" /> {isOnline ? 'Leave' : 'New Game'}
           </button>
@@ -1013,7 +1013,7 @@ export function Checkers() {
 
             {/* Turn indicator */}
             <div className="flex gap-2 mt-1">
-              <div className="flex-1 p-2 rounded-xl text-center text-xs font-bold transition-all"
+              <div className="flex-1 p-2 rounded-xl text-center text-xs font-bold transition"
                 style={{
                   background: turn === 'red' ? '#2a0010' : '#0a0018',
                   border: `1px solid ${turn === 'red' ? '#FF444450' : '#1a0040'}`,
@@ -1021,7 +1021,7 @@ export function Checkers() {
                 }}>
                 🔴 {isAI ? 'You' : (myColor === 'red' ? 'You' : opponentName)} {turn === 'red' ? '(playing)' : ''}
               </div>
-              <div className="flex-1 p-2 rounded-xl text-center text-xs font-bold transition-all"
+              <div className="flex-1 p-2 rounded-xl text-center text-xs font-bold transition"
                 style={{
                   background: turn === 'black' ? '#1a1a1a' : '#0a0018',
                   border: `1px solid ${turn === 'black' ? '#88888850' : '#1a0040'}`,
@@ -1059,7 +1059,7 @@ export function Checkers() {
 
             <div className="rounded-2xl p-4" style={{ background: '#0D001E', border: '1px solid #1a0040' }}>
               <p className="text-white font-black text-sm mb-3 uppercase tracking-wide">How to Play</p>
-              <ul className="text-[#7B6F90] text-xs space-y-2">
+              <ul className="text-[#8F82A8] text-xs space-y-2">
                 <li className="flex gap-2"><span className="text-[#FF6666]">•</span> Click a piece to select it</li>
                 <li className="flex gap-2"><span className="text-[#FF6666]">•</span> Gold dots show valid moves — click to move</li>
                 <li className="flex gap-2"><span className="text-[#FF6666]">•</span> <strong className="text-[#FFAAAA]">Jumping is mandatory</strong> — if you can jump, you must</li>

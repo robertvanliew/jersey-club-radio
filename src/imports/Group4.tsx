@@ -3,7 +3,7 @@ import svgPaths from "./svg-in07bbw6xm";
 export default function Group() {
   return (
     <div className="relative size-full">
-      <svg className="absolute block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 210 210">
+      <svg aria-hidden="true" className="absolute block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 210 210">
         <g clipPath="url(#clip0_222_161)" id="Group 4">
           <g data-figma-bg-blur-radius="228" filter="url(#filter0_dii_222_161)" id="Rectangle 1">
             <path d={svgPaths.p29781880} fill="var(--fill-0, #121A21)" />

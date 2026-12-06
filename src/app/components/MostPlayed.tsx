@@ -271,7 +271,7 @@ const TopSongsTab = React.memo(function TopSongsTab({
           initial={{ opacity: 0, x: -8 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: i * 0.03 }}
-          className="flex items-center gap-3 p-2.5 rounded-xl cursor-pointer group transition-all"
+          className="flex items-center gap-3 p-2.5 rounded-xl cursor-pointer group transition"
           style={{ border: '1px solid transparent' }}
           whileHover={{ backgroundColor: 'rgba(140,50,255,0.10)' }}
           onClick={() => onPlay(pick)}
@@ -461,7 +461,7 @@ export function MostPlayed() {
       <div className="flex border-b border-[#1a0040]">
         <button
           onClick={() => setTab('picks')}
-          className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold transition-all ${tab === 'picks' ? 'text-[#FFD700]' : 'text-[#4A3460] hover:text-white'
+          className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold transition ${tab === 'picks' ? 'text-[#FFD700]' : 'text-[#4A3460] hover:text-white'
             }`}
           style={
             tab === 'picks'
@@ -474,7 +474,7 @@ export function MostPlayed() {
         </button>
         <button
           onClick={() => setTab('map')}
-          className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold transition-all ${tab === 'map'
+          className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold transition ${tab === 'map'
             ? 'text-[#00FF88]'
             : listenerData && listenerData.totalActive > 0
               ? 'text-[#00FF88]'

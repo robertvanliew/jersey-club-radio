@@ -32,7 +32,7 @@ export function TermsOfService() {
           </div>
           <Link
             to="/"
-            className="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-[#C084FC] border border-[#9D00FF]/20 hover:bg-[#9D00FF]/10 transition-all"
+            className="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-[#C084FC] border border-[#9D00FF]/20 hover:bg-[#9D00FF]/10 transition"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             BACK TO RADIO
@@ -54,7 +54,7 @@ export function TermsOfService() {
           >
             TERMS OF SERVICE
           </h1>
-          <p className="text-sm text-[#7B6F90]">
+          <p className="text-sm text-[#8F82A8]">
             Last updated: February 22, 2026 &middot; The "Culture Code"
           </p>
         </div>

@@ -34,7 +34,7 @@ export function ArtistProfile({ slug, name }: { slug: string; name: string }) {
         {p.facts.length > 0 && (
           <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm mt-4">
             {p.facts.map(([k, v]) => (
-              <div key={k} className="contents"><dt className="text-[#7B6F90] font-semibold">{k}</dt><dd className="text-white">{v}</dd></div>
+              <div key={k} className="contents"><dt className="text-[#8F82A8] font-semibold">{k}</dt><dd className="text-white">{v}</dd></div>
             ))}
           </dl>
         )}
@@ -62,11 +62,11 @@ export function ArtistProfile({ slug, name }: { slug: string; name: string }) {
       </div>
 
       <div className="p-5 md:p-6 text-sm" style={CARD}>
-        <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-[#7B6F90] mb-2">Sources</h2>
+        <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-[#8F82A8] mb-2">Sources</h2>
         <ul className="flex flex-col gap-1">
           {p.sources.map(s => <li key={s.url}><a href={s.url} target="_blank" rel="noopener" className="text-[#C77DFF] hover:text-white">{s.name}</a></li>)}
         </ul>
-        <p className="text-xs text-[#7B6F90] mt-4">
+        <p className="text-xs text-[#8F82A8] mt-4">
           Profile by <a href="https://robertvanliew.com" target="_blank" rel="author noopener" className="text-[#C080FF] hover:text-white">Robert Van Liew</a> · Last updated {fmtDate(PROFILES_UPDATED)}
         </p>
       </div>

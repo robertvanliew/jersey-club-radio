@@ -232,3 +232,19 @@
     line-height: 1.5;
   }
 }
+/* Keyboard focus: a visible ring on every control that has none of its own, shown at once */
+:where(a, button, input, select, textarea, summary, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid #C084FC;
+  outline-offset: 2px;
+  transition: none;
+}
+
+/* Reduced motion: stop loops, spinners, pulses and transitions for visitors who ask for it */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
