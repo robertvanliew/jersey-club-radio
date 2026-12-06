@@ -21,8 +21,12 @@ export type AudioTrack = {
   id: string; name: string; color: string; buffer: AudioBuffer; peaks: number[];
   /** The clip's own tempo, and how it was found */
   bpm: number; tempoFrom: 'acid' | 'detected' | 'library' | 'manual' | 'none'; confidence: number;
-  /** Root note 0..11 when known (from an ACIDized WAV or the file name) */
+  /** Root note 0..11 when known (from an ACIDized WAV, the file name or detection) */
   root: number | null; semis: number; followKey: boolean;
+  /** Minor or major when known; null when only the root is (an ACID chunk stores no mode) */
+  minor?: boolean | null;
+  /** Where the key came from. A 'manual' key is never overwritten by detection. */
+  keyFrom?: KeyFrom; keyConf?: number;
   /** stretch: follows the project tempo at its own pitch. speed: faster is higher, like a sped-up remix */
   lock: boolean; mode: 'stretch' | 'speed'; loop: boolean;
   vol: number; pan: number; mute: boolean; solo: boolean; events: Ev[];
@@ -31,6 +35,7 @@ export type AudioTrack = {
   /** Your own audio, kept in this browser (IndexedDB) under the track id */
   stored?: boolean;
 } & Fx;
+export type KeyFrom = 'acid' | 'name' | 'detected' | 'manual';
 /** Per-track effects. filter: -1 (low-pass, dark) .. 0 (off) .. 1 (high-pass, thin). verb: reverb send 0..1 */
 export type Fx = { filter?: number; verb?: number };
 export type BeatTrack = { vol: number; pan: number; mute: boolean; solo: boolean; events: Ev[] } & Fx;

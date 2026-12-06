@@ -11,7 +11,13 @@ export const PAD_COLORS = ['#FF0080', '#FF4FA3', '#C77DFF', '#9D6BFF', '#7B6FFF'
 export type Pad = { semis: number; gain: number; rev: boolean };
 /** A chop kit: which track it slices, where each slice starts (seconds), and per-pad settings.
  *  A slice runs to the next mark, or to `end` for the last one. */
-export type ChopKit = { srcId: string; name: string; marks: number[]; end: number; pads: Pad[]; mono: boolean };
+export type ChopKit = {
+  srcId: string; name: string; marks: number[]; end: number; pads: Pad[]; mono: boolean;
+  /** The source's key, found on the whole file before slicing. Every pad inherits it. */
+  root?: number | null; minor?: boolean | null; keyFrom?: 'acid' | 'name' | 'detected' | 'manual';
+  /** Transpose the pads to the project key (on by default) */
+  followKey?: boolean;
+};
 /** One step of the chop pattern: a pad, played once or stuttered 2 to 4 times inside the step */
 export type ChopStep = { pad: number; rat: 1 | 2 | 3 | 4 } | null;
 export type ChopMode = 'transients' | '1/4' | '1/8' | '1/16';

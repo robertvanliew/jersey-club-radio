@@ -29,6 +29,8 @@ export function BeatEditor(props: {
   laneSolo: Record<Lane, boolean>; setLaneSolo: (fn: (x: Record<Lane, boolean>) => Record<Lane, boolean>) => void;
   controls?: React.ReactNode;
   onAudition: (l: Lane) => void; onLoadSound: (l: Lane, f?: File) => void; onResetSound: (l: Lane) => void; onLoadPreset: (id: string) => void;
+  /** Phones: one drum at a time, its two bars as big touch cells */
+  compact?: boolean;
 }) {
   const { pattern, setPattern, checkpoint, setHint, selected, setSelected, step, samples } = props;
   const setCell = (lane: Lane, a: Addr, v: number) => setPattern(p => withCell(p, lane, a, v));
@@ -83,7 +85,7 @@ export function BeatEditor(props: {
         onContextMenu={e => { e.preventDefault(); toggleBeat(lane, a.b); }} onKeyDown={e => onKey(lane, a, e)}
         onClick={e => { if (e.detail === 0) { checkpoint(); setCell(lane, a, v ? 0 : DEFAULT_VEL); } }}
         aria-label={`${cellName(lane, a)}${v ? `, velocity ${v}` : ', off'}`} aria-pressed={!!v}
-        className="relative h-8 rounded-[3px] overflow-hidden"
+        className={`relative ${props.compact ? 'h-12 rounded-md' : 'h-8 rounded-[3px]'} overflow-hidden`}
         style={{
           background: a.trip ? '#2C2040' : a.b % 2 ? '#1A1426' : '#261E37',
           boxShadow: `inset 0 1px 0 rgba(255,255,255,0.05), inset 0 -1px 0 rgba(0,0,0,0.5)${lit ? ', inset 0 0 0 1.5px rgba(255,255,255,0.85)' : ''}`,
@@ -94,9 +96,9 @@ export function BeatEditor(props: {
       </button>
     );
   };
-  const beatsOf = (lane: Lane, render: (a: Addr, v: number, ml: number) => React.ReactNode) =>
-    Array.from({ length: BEATS }, (_, b) => {
-      const t = tripOf(pattern, lane, b), ml = b === 4 ? 8 : 0;
+  const beatsOf = (lane: Lane, render: (a: Addr, v: number, ml: number) => React.ReactNode, from = 0, to = BEATS) =>
+    Array.from({ length: to - from }, (_, i) => {
+      const b = from + i, t = tripOf(pattern, lane, b), ml = b === 4 && from === 0 && to === BEATS ? 8 : 0;
       if (t) return (
         <div key={`t${b}`} className="grid gap-[3px]" style={{ gridColumn: 'span 4', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginLeft: ml }}>
           {t.map((v, k) => render({ b, k, trip: true }, v, 0))}
@@ -105,6 +107,81 @@ export function BeatEditor(props: {
       return [0, 1, 2, 3].map(k => render({ b, k, trip: false }, pattern[lane][b * 4 + k], k === 0 ? ml : 0));
     });
   const grid = { gridTemplateColumns: 'repeat(32, minmax(0, 1fr))' };
+
+  const presetSelect = (
+    <select value="" onChange={e => { if (e.target.value) props.onLoadPreset(e.target.value); }} aria-label="Load a pattern"
+      className="h-8 px-1.5 rounded text-xs text-white min-w-0" style={{ background: C.well, border: `1px solid ${C.line}` }}>
+      <option value="">Load a pattern…</option>
+      <optgroup label="Jersey Club Radio patterns">{MIDI_PATTERNS.map(p => <option key={p.id} value={`midi:${p.id}`}>{p.name} ({p.bpm} BPM)</option>)}</optgroup>
+      <optgroup label="Classic kick patterns">{PRESETS.map(pr => <option key={pr.id} value={pr.id}>{pr.name}</option>)}</optgroup>
+    </select>
+  );
+
+  if (props.compact) {
+    const lane = selected, s = samples[lane], col = LANE_COLOR[lane];
+    return (
+      <div className="p-3 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {presetSelect}
+          <button onClick={() => { checkpoint(); setPattern(() => emptyPattern()); }} className={`${toolBtn} h-8`} style={toolStyle}>Clear</button>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">{props.controls}</div>
+        {/* Drum chips: pick one, hear it */}
+        <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-3 px-3" role="tablist" aria-label="Drums">
+          {LANES.map(l => {
+            const on = l === lane, audible = !props.laneMute[l] && (!anySolo || props.laneSolo[l]), count = events(pattern).filter(e => e.lane === l).length;
+            return (
+              <button key={l} role="tab" aria-selected={on} onClick={() => { setSelected(l); props.onAudition(l); }}
+                className="h-9 px-3 rounded-full text-xs font-bold shrink-0 flex items-center gap-1.5"
+                style={{ background: on ? `${LANE_COLOR[l]}2E` : C.raised, border: `1px solid ${on ? LANE_COLOR[l] : C.line}`, color: on ? '#fff' : C.dim, opacity: audible ? 1 : 0.5 }}>
+                <span aria-hidden="true" className="w-2 h-2 rounded-full" style={{ background: LANE_COLOR[l] }} />{LANE_LABEL[l]}
+                {count > 0 && <span className="text-[10px] font-mono" style={{ color: LANE_COLOR[l] }}>{count}</span>}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Toggle on={props.laneMute[lane]} onClick={() => props.setLaneMute(m => ({ ...m, [lane]: !m[lane] }))} label={`Mute ${LANE_LABEL[lane]}`} color={C.hot}>Mute</Toggle>
+          <Toggle on={props.laneSolo[lane]} onClick={() => props.setLaneSolo(m => ({ ...m, [lane]: !m[lane] }))} label={`Solo ${LANE_LABEL[lane]}`} color={C.amber}>Solo</Toggle>
+          <Knob size={28} value={props.laneVol[lane]} min={0} max={1} reset={0.8} onChange={v => props.setLaneVol(x => ({ ...x, [lane]: v }))} label={`${LANE_LABEL[lane]} volume`} color={col} format={v => `${Math.round(v * 100)}%`} onHint={setHint} />
+          <label className={`${toolBtn} h-8 cursor-pointer`} style={toolStyle}>
+            <Upload className="w-3.5 h-3.5" aria-hidden="true" /> {s?.from === 'yours' ? s.name : 'Your sound'}
+            <input type="file" accept="audio/*,.mid,.midi" className="sr-only" onChange={e => { props.onLoadSound(lane, e.target.files?.[0]); e.target.value = ''; }} />
+          </label>
+          {s?.from === 'yours' && <button onClick={() => props.onResetSound(lane)} aria-label={`Back to the built-in ${LANE_LABEL[lane]}`} className="w-8 h-8 rounded flex items-center justify-center text-[#A99DBF]" style={toolStyle}><RotateCcw className="w-3.5 h-3.5" aria-hidden="true" /></button>}
+        </div>
+        {[0, 1].map(bar => (
+          <div key={bar} className="flex flex-col gap-1.5">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-bold text-white w-10">Bar {bar + 1}</span>
+              <span className="text-[10px] text-[#8F82A8]">Triplets</span>
+              {[0, 1, 2, 3].map(q => {
+                const b = bar * 4 + q, on = !!tripOf(pattern, lane, b);
+                return <button key={b} onClick={() => toggleBeat(lane, b)} aria-pressed={on} aria-label={`${LANE_LABEL[lane]} beat ${b + 1} triplets`}
+                  className="h-7 min-w-7 px-1.5 rounded text-[10px] font-bold" style={{ background: on ? col : 'transparent', color: on ? '#08050E' : C.faint, border: `1px solid ${on ? col : C.line}` }}>{q + 1}</button>;
+              })}
+            </div>
+            {/* two beats per row: 8 columns, a triplet beat spans four */}
+            <div className="grid gap-1.5 touch-none" style={{ gridTemplateColumns: 'repeat(8, minmax(0, 1fr))' }}>
+              {beatsOf(lane, (a, v) => cell(lane, a, v, 0), bar * 4, bar * 4 + 4)}
+            </div>
+          </div>
+        ))}
+        <div>
+          <div className="text-[11px] text-[#A99DBF] mb-1"><span className="font-bold" style={{ color: col }}>{LANE_LABEL[lane]}</span> velocity: drag across to shape each hit</div>
+          <div ref={velBox} className="relative grid gap-[2px] h-20 touch-none rounded" style={{ ...grid, background: C.well }}
+            onPointerDown={e => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); checkpoint(); paintVel(e); }}
+            onPointerMove={e => { if (e.buttons) paintVel(e); }} role="group" aria-label={`${LANE_LABEL[lane]} velocity`}>
+            {beatsOf(lane, (a, v) => (
+              <div key={`${a.b}${a.trip ? 't' : 's'}${a.k}`} className="relative">
+                {v > 0 && <span aria-hidden="true" className="absolute inset-x-[1px] bottom-0 rounded-t-sm" style={{ height: `${(v / 127) * 100}%`, background: col, opacity: 0.85 }} />}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-w-[1000px]">

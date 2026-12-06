@@ -1,34 +1,36 @@
 // Studio dock panels: the sound browser, the mixer and the clip panel.
 import { Play, Square, Plus, Download, FileMusic, FileAudio, Trash2, Link2, Repeat, Scissors } from 'lucide-react';
-import { KEY_NAMES, keyShift, type LibLoop, type LibPattern } from '../../lib/studio';
+import { KEY_NAMES, type LibLoop, type LibPattern } from '../../lib/studio';
+import { keyShiftFull, keyLabel, camelot } from '../../lib/key';
 import { C, Fader, Knob, Meter, Toggle, clamp, filterText, toolBtn, toolStyle, type AudioTrack } from './ui';
 
 // ── Sounds: the site's loops (preview in tempo, drag onto the timeline) and MIDI patterns ──
 export const LOOP_MIME = 'application/x-jcr-loop';
 
-export function SoundBrowser({ loops, patterns, previewId, bpm, playing, busy, onPreview, onAdd, onAddKit, onLoadPattern, onImportMidi }: {
+export function SoundBrowser({ loops, patterns, previewId, bpm, playing, busy, onPreview, onAdd, onAddKit, onLoadPattern, onImportMidi, compact = false }: {
+  compact?: boolean;
   loops: LibLoop[]; patterns: LibPattern[]; previewId: string | null; bpm: number; playing: boolean; busy: boolean;
   onPreview: (l: LibLoop) => void; onAdd: (l: LibLoop) => void; onAddKit: (kit: string) => void; onLoadPattern: (p: LibPattern) => void; onImportMidi: (f: File[]) => void;
 }) {
   const kits = [...new Set(loops.map(l => l.kit))];
   return (
-    <div className="p-3 grid gap-4" style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)' }}>
+    <div className="p-3 grid gap-4" style={{ gridTemplateColumns: compact ? 'minmax(0, 1fr)' : 'minmax(0, 2fr) minmax(0, 1fr)' }}>
       <div className="flex flex-col gap-3 min-w-0">
         {kits.map(kit => {
           const items = loops.filter(l => l.kit === kit);
           return (
             <div key={kit}>
-              <div className="flex items-center gap-3 mb-2">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-2">
                 <h3 className="text-sm font-bold text-white">{kit}</h3>
                 <span className="text-[11px] text-[#8F82A8] font-mono">{items[0].bpm} BPM, {items[0].bars} bars, {items.length} stems, ACIDized</span>
                 <button onClick={() => onAddKit(kit)} disabled={busy} className={`${toolBtn} h-7 ml-auto`} style={toolStyle}><Plus className="w-3.5 h-3.5" aria-hidden="true" /> Add the whole kit</button>
               </div>
-              <ul className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+              <ul className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${compact ? 2 : 3}, minmax(0, 1fr))` }}>
                 {items.map(l => {
                   const on = previewId === l.id;
                   return (
                     <li key={l.id} draggable onDragStart={e => { e.dataTransfer.setData(LOOP_MIME, l.id); e.dataTransfer.effectAllowed = 'copy'; }}
-                      className="flex items-center gap-2 h-9 px-1.5 rounded-md cursor-grab"
+                      className={`flex items-center gap-2 ${compact ? 'h-11' : 'h-9'} px-1.5 rounded-md cursor-grab`}
                       style={{ background: on ? 'rgba(62,230,176,0.1)' : C.raised, border: `1px solid ${on ? 'rgba(62,230,176,0.6)' : C.line}` }}
                       title="Drag onto the timeline, or press + to add it at the cursor">
                       <button onClick={() => onPreview(l)} aria-pressed={on} aria-label={`${on ? 'Stop' : 'Preview'} ${l.kit} ${l.name}`}
@@ -37,7 +39,7 @@ export function SoundBrowser({ loops, patterns, previewId, bpm, playing, busy, o
                         {on ? <Square className="w-3 h-3 fill-current" aria-hidden="true" /> : <Play className="w-3 h-3 fill-current" aria-hidden="true" />}
                       </button>
                       <span className="text-xs font-semibold flex-1 truncate">{l.name}</span>
-                      <a href={l.url} download className="text-[#A99DBF] hover:text-white px-1" aria-label={`Download ${l.kit} ${l.name} WAV`} title="Download the WAV"><Download className="w-3.5 h-3.5" aria-hidden="true" /></a>
+                      <a href={l.url} download className={`text-[#A99DBF] hover:text-white px-1 ${compact ? 'hidden' : ''}`} aria-label={`Download ${l.kit} ${l.name} WAV`} title="Download the WAV"><Download className="w-3.5 h-3.5" aria-hidden="true" /></a>
                       <button onClick={() => onAdd(l)} disabled={busy} aria-label={`Add ${l.kit} ${l.name} at the cursor`} className="w-7 h-7 rounded flex items-center justify-center hover:bg-[#251C37] shrink-0" style={toolStyle}>
                         <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -135,17 +137,22 @@ export function Mixer({ strips, master, setMaster, register, onHint }: {
 }
 
 // ── Clip panel: the selected audio track's tempo, key, stretch and ACID details ──
-export function ClipPanel({ track, bpm, projectKey, update, onRemove, onExportAcid, onChop }: {
+export function ClipPanel({ track, bpm, projectKey, projectMinor = null, update, onRemove, onExportAcid, onChop, compact = false }: {
+  compact?: boolean; projectMinor?: boolean | null;
   track: AudioTrack | null; bpm: number; projectKey: number | null; update: (p: Partial<AudioTrack>) => void; onRemove: () => void; onExportAcid: () => void; onChop: () => void;
 }) {
   if (!track) return <p className="p-4 text-sm text-[#A99DBF]">Select an audio track (click its name on the left) to set its tempo, key and how it follows the project.</p>;
   const t = track, beats = Math.round((t.buffer.duration * t.bpm) / 60);
-  const autoShift = t.followKey && projectKey != null && t.root != null ? keyShift(t.root, projectKey) : 0;
+  const pk = projectKey == null ? null : { root: projectKey, minor: projectMinor };
+  const tk = t.root == null ? null : { root: t.root, minor: t.minor ?? null };
+  const autoShift = t.followKey && pk && tk ? keyShiftFull(tk, pk) : 0;
+  const keyFrom = !tk ? 'No clear key found (drums and one-shots have none). Pick one if it has one.'
+    : { acid: 'From the ACID loop info in the file.', name: 'From the file name.', detected: `Detected from the audio${t.keyConf != null && t.keyConf < 0.65 ? ', worth checking' : ''}.`, manual: 'Set by you.' }[t.keyFrom ?? 'manual'];
   const from = { acid: 'from the ACID loop info in the file', detected: t.confidence < 0.15 ? 'detected, worth checking' : 'detected from the audio', library: 'from the Jersey Club Radio library', manual: 'set by you', none: 'unknown, type it in' }[t.tempoFrom];
   const field = 'h-7 px-2 rounded text-xs text-white';
   const fieldStyle = { background: C.well, border: `1px solid ${C.line}` };
   return (
-    <div className="p-3 grid gap-4" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+    <div className="p-3 grid gap-4" style={{ gridTemplateColumns: compact ? 'minmax(0, 1fr)' : 'repeat(3, minmax(0, 1fr))' }}>
       <div className="flex flex-col gap-2 min-w-0">
         <label className="text-[11px] text-[#A99DBF] flex flex-col gap-1">Track name
           <input value={t.name} onChange={e => update({ name: e.target.value.slice(0, 60) })} className={field} style={fieldStyle} />
@@ -180,14 +187,19 @@ export function ClipPanel({ track, bpm, projectKey, update, onRemove, onExportAc
       <div className="flex flex-col gap-2 min-w-0">
         <div className="text-[11px] text-[#A99DBF]">Key</div>
         <div className="flex items-center gap-2">
-          <label className="text-[11px] text-[#A99DBF] flex items-center gap-1.5">Root
-            <select value={t.root ?? ''} onChange={e => update({ root: e.target.value === '' ? null : Number(e.target.value) })} className={field} style={fieldStyle}>
+          <label className="text-[11px] text-[#A99DBF] flex items-center gap-1.5">Key
+            <select value={t.root == null ? '' : t.minor == null ? `${t.root}` : `${t.root}:${t.minor ? 'm' : 'M'}`} aria-label={`${t.name} key`}
+              onChange={e => { const [r, m] = e.target.value.split(':'); update({ root: r === '' ? null : Number(r), minor: m == null ? null : m === 'm', keyFrom: 'manual' }); }}
+              className={field} style={fieldStyle}>
               <option value="">Unknown</option>
-              {KEY_NAMES.map((k, i) => <option key={k} value={i}>{k}</option>)}
+              {t.root != null && t.minor == null && <option value={`${t.root}`}>{KEY_NAMES[t.root]} (mode unknown)</option>}
+              {KEY_NAMES.flatMap((k, i) => [false, true].map(minor => <option key={`${k}${minor}`} value={`${i}:${minor ? 'm' : 'M'}`}>{keyLabel({ root: i, minor }, false)}</option>))}
             </select>
           </label>
+          {tk?.minor != null && <span className="font-mono text-sm font-bold" style={{ color: C.lcd }} title="Camelot code: neighbouring numbers, and A/B on the same number, mix in key">{camelot(tk.root, tk.minor)}</span>}
           <Toggle on={t.followKey} onClick={() => update({ followKey: !t.followKey })} label="Follow the project key" title="Transpose to the project key (needs a root note and a project key)">Follow key</Toggle>
         </div>
+        <p className="text-[11px] text-[#8F82A8]">{keyFrom}</p>
         <div className="flex items-center gap-1.5">
           <span className="text-[11px] text-[#A99DBF]">Transpose</span>
           <button onClick={() => update({ semis: clamp(t.semis - 1, -12, 12) })} className="h-7 w-7 rounded text-sm hover:text-white" style={toolStyle} aria-label="Down a semitone">−</button>
@@ -196,8 +208,8 @@ export function ClipPanel({ track, bpm, projectKey, update, onRemove, onExportAc
         </div>
         <p className="text-[11px] text-[#8F82A8]">
           {t.mode === 'speed' ? 'Speed-up mode sets the pitch from the tempo, so transpose is off.'
-            : autoShift ? `Plays ${autoShift > 0 ? `${autoShift} up` : `${-autoShift} down`} to match ${KEY_NAMES[projectKey!]}, plus your transpose.`
-              : t.followKey && t.root == null ? 'Set its root note to follow the project key.' : 'Semitones change the pitch without changing the tempo.'}
+            : autoShift ? `Plays ${autoShift > 0 ? `${autoShift} up` : `${-autoShift} down`} to match ${keyLabel(pk, false)}, plus your transpose.`
+              : t.followKey && t.root == null ? 'Set its key to follow the project key.' : 'Semitones change the pitch without changing the tempo.'}
         </p>
       </div>
     </div>

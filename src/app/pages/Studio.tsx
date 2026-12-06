@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { Play, Square, SkipBack, Download, FileAudio, Undo2, Redo2, FilePlus2, Repeat, Pencil, MousePointer2, Eraser, ZoomIn, Mic, Layers, Scissors, Copy, Timer, Drum, Library, SlidersVertical, AudioWaveform } from 'lucide-react';
+import { Play, Square, SkipBack, Download, FileAudio, Undo2, Redo2, FilePlus2, Repeat, Pencil, MousePointer2, Eraser, ZoomIn, Mic, Layers, Scissors, Copy, Timer, Drum, Library, SlidersVertical, AudioWaveform, ListMusic, MoreHorizontal, Trash2, X, Save as SaveIcon, FolderOpen } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { wavBlob, saveFile } from '../lib/audioFile';
 import type { Grid } from '../lib/jerseyDrums';
 import {
   LANES, STEPS, LANE_LABEL, PRESETS, DEFAULT_VEL, KEY_NAMES,
   clonePattern, emptyPattern, fromGrid, events, barHits, playHit, loadKit, detectBpm, toMidi, fromMidi, stretch,
-  evAt, split, duplicate, keyShift, readAcid, withAcid, LOOPS, MIDI_PATTERNS,
+  evAt, split, duplicate, readAcid, withAcid, LOOPS, MIDI_PATTERNS,
   type Lane, type Pattern, type LibLoop, type LibPattern, type Ev, type AcidInfo,
 } from '../lib/studio';
-import { putAudio, getAudio, deleteAudio, clearAudio } from '../lib/audioStore';
+import { putAudio, getAudio, deleteAudio, clearAudio, putMeta, getMeta, deleteMeta } from '../lib/audioStore';
+import { packProject, unpackProject, ProjectFileError, PROJECT_EXT } from '../lib/projectFile';
+import { keyShiftFull, keyFromName, keyLabel, camelot, type MusicKey, type DetectedKey } from '../lib/key';
+import { detectKeyOf } from '../lib/keyClient';
 import { C, TRACK_COLORS, Knob, Meter, Toggle, clamp, filterHz, peaksOf, toolBtn, toolStyle, lcdStyle, type AudioTrack, type BeatTrack } from '../components/studio/ui';
-import { TrackView, HEAD, type Tool } from '../components/studio/TrackView';
+import { TrackView, HEAD, COMPACT_HEAD, type Tool } from '../components/studio/TrackView';
 import { BeatEditor } from '../components/studio/BeatEditor';
 import { SoundBrowser, Mixer, ClipPanel, type Strip } from '../components/studio/Panels';
 import { ChopPanel } from '../components/studio/ChopPanel';
@@ -24,7 +27,7 @@ type SavedTrack = Omit<AudioTrack, 'buffer' | 'peaks'>;
 type Saved = {
   name: string; pattern: Pattern; bpm: number; swing: number; humanize: number; roll: boolean; bars: number;
   laneVol: Record<Lane, number>; lanePan: Record<Lane, number>; laneMute: Record<Lane, boolean>; laneSolo: Record<Lane, boolean>;
-  beat: BeatTrack; libTracks: SavedTrack[]; chopKit: ChopKit | null; chopSteps: ChopStep[]; chops: BeatTrack; projectKey: number | null; loopOn: boolean; region: Ev; cursor: number; ppb: number; master: number; dockH: number;
+  beat: BeatTrack; libTracks: SavedTrack[]; chopKit: ChopKit | null; chopSteps: ChopStep[]; chops: BeatTrack; projectKey: number | null; projectMinor?: boolean | null; loopOn: boolean; region: Ev; cursor: number; ppb: number; master: number; dockH: number;
 };
 type Sample = { buffer: AudioBuffer; name: string; from: 'kit' | 'yours' };
 type DockTab = 'beat' | 'chops' | 'sounds' | 'mixer' | 'clip';
@@ -43,14 +46,8 @@ const BAR_OPTIONS = [8, 16, 32, 64, 128];
 const FRESH = { name: 'Untitled song', bpm: 140, swing: 50, humanize: 0.25, roll: false, bars: 16 };
 const isMidi = (f: File) => /\.midi?$/i.test(f.name) || f.type === 'audio/midi';
 const isAudio = (f: File) => !isMidi(f) && (f.type.startsWith('audio/') || /\.(wav|mp3|aiff?|flac|ogg|m4a)$/i.test(f.name));
-/** "Vocal Gmin 140.wav" → 7 (G). Only a letter next to maj/min/m counts, so ordinary words don't. */
-const keyFromName = (n: string) => {
-  const m = n.match(/(?:^|[\s_\-(])([A-G])(#|b|♯|♭)?\s?(maj|min|Maj|Min|major|minor|m)(?=$|[\s_\-).])/);
-  if (!m) return null;
-  let k = KEY_NAMES.indexOf(m[1]);
-  if (m[2] === '#' || m[2] === '♯') k++; if (m[2] === 'b' || m[2] === '♭') k--;
-  return (k + 12) % 12;
-};
+/** The project key as a full key, or null when none is set */
+const pkOf = (v: { projectKey: number | null; projectMinor: boolean | null }): MusicKey | null => (v.projectKey == null ? null : { root: v.projectKey, minor: v.projectMinor });
 const fitBars = (need: number) => BAR_OPTIONS.find(b => b >= need) ?? BAR_OPTIONS[BAR_OPTIONS.length - 1];
 const decodeCtx = () => new OfflineAudioContext(2, 1, 48000);
 const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -103,6 +100,9 @@ export function Studio() {
   const [beat, setBeat] = useState<BeatTrack>(saved.beat ?? { vol: 0.9, pan: 0, mute: false, solo: false, events: [{ start: 0, len: saved.bars ?? FRESH.bars }] });
   const [tracks, setTracks] = useState<AudioTrack[]>([]);
   const [projectKey, setProjectKey] = useState<number | null>(saved.projectKey ?? null);
+  // Major or minor; null on projects saved before keys had a mode (then roots alone are matched)
+  const [projectMinor, setProjectMinor] = useState<boolean | null>(saved.projectMinor ?? null);
+  const pkey = pkOf({ projectKey, projectMinor });
   const [loopOn, setLoopOn] = useState(saved.loopOn ?? false);
   const [region, setRegion] = useState<Ev>(saved.region ?? { start: 0, len: 4 });
   const [cursor, setCursor] = useState(saved.cursor ?? 0);
@@ -130,20 +130,45 @@ export function Studio() {
   const [chopSel, setChopSel] = useState(0);
   const [padRec, setPadRec] = useState(false);
   const [chopStep, setChopStep] = useState(-1);
+  // Narrow screens (phones, tablets in portrait) get the compact layout: one view at a time
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(() => typeof window !== 'undefined' && window.innerWidth < 900);
+  const [view, setView] = useState<'song' | DockTab>('song');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const headW = useRef(HEAD); headW.current = compact ? COMPACT_HEAD : HEAD;
+  useEffect(() => {
+    const el = wrapRef.current; if (!el) return;
+    const ro = new ResizeObserver(([e]) => setCompact(e.contentRect.width < 900));
+    ro.observe(el); return () => ro.disconnect();
+  }, []);
+  // Fingers scroll the song with Move; Draw stays one tap away
+  const touchDefault = useRef(false);
+  useEffect(() => { if (compact && !touchDefault.current) { touchDefault.current = true; setTool('select'); } }, [compact]);
+  // When something opens a panel (chopping a sample, loading a pattern), follow it on phones too
+  const lastDock = useRef<DockTab | null>(null);
+  useEffect(() => { if (lastDock.current !== null && compact) setView(dockTab); lastDock.current = dockTab; }, [dockTab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A pattern sent from the kick page is used once; a reload keeps the saved project instead
   useEffect(() => { if (fromKickPage) navigate(location.pathname, { replace: true, state: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Save as you work (audio from the site library is saved by address and reloaded)
-  useEffect(() => {
+  const savedNow = (): Saved => {
     const libTracks: SavedTrack[] = tracks.filter(t => t.src || t.stored).map(({ buffer: _b, peaks: _p, ...rest }) => rest);
-    const s: Saved = { name, pattern, bpm, swing, humanize, roll, bars, laneVol, lanePan, laneMute, laneSolo, beat, libTracks, chopKit, chopSteps, chops, projectKey, loopOn, region, cursor, ppb, master, dockH };
-    try { localStorage.setItem(STORE, JSON.stringify(s)); } catch { }
-  }, [name, pattern, bpm, swing, humanize, roll, bars, laneVol, lanePan, laneMute, laneSolo, beat, tracks, chopKit, chopSteps, chops, projectKey, loopOn, region, cursor, ppb, master, dockH]);
+    return { name, pattern, bpm, swing, humanize, roll, bars, laneVol, lanePan, laneMute, laneSolo, beat, libTracks, chopKit, chopSteps, chops, projectKey, projectMinor, loopOn, region, cursor, ppb, master, dockH };
+  };
+  const opening = useRef(false), firstSave = useRef(true);
+  /** Ask the browser not to clear this site's storage under pressure. Once, at the first real save; a refusal changes nothing. */
+  const persisted = useRef(false);
+  const persistStorage = () => { if (persisted.current) return; persisted.current = true; navigator.storage?.persist?.().catch(() => false); };
+  useEffect(() => {
+    if (opening.current) return; // a project file is being opened: don't write the old song over it
+    try { localStorage.setItem(STORE, JSON.stringify(savedNow())); } catch { }
+    if (firstSave.current) firstSave.current = false; else persistStorage();
+  }, [name, pattern, bpm, swing, humanize, roll, bars, laneVol, lanePan, laneMute, laneSolo, beat, tracks, chopKit, chopSteps, chops, projectKey, projectMinor, loopOn, region, cursor, ppb, master, dockH]);
 
   // Everything the audio engine reads while playing
-  const live = useRef({ pattern, bpm, swing, humanize, roll, bars, samples, tracks, beat, loopOn, region, projectKey, laneVol, lanePan, laneMute, laneSolo, master, ppb, metronome, chopKit, chopSteps, chops });
-  live.current = { pattern, bpm, swing, humanize, roll, bars, samples, tracks, beat, loopOn, region, projectKey, laneVol, lanePan, laneMute, laneSolo, master, ppb, metronome, chopKit, chopSteps, chops };
+  const live = useRef({ pattern, bpm, swing, humanize, roll, bars, samples, tracks, beat, loopOn, region, projectKey, projectMinor, laneVol, lanePan, laneMute, laneSolo, master, ppb, metronome, chopKit, chopSteps, chops });
+  live.current = { pattern, bpm, swing, humanize, roll, bars, samples, tracks, beat, loopOn, region, projectKey, projectMinor, laneVol, lanePan, laneMute, laneSolo, master, ppb, metronome, chopKit, chopSteps, chops };
 
   // ── Undo / redo: the pattern and every track's clips ───────────────────────
   type Snap = { pattern: Pattern; beat: Ev[]; tracks: Record<string, Ev[]>; chops: Ev[]; chopSteps: ChopStep[] };
@@ -220,9 +245,9 @@ export function Studio() {
 
   // ── Tempo and key changes that keep the sound: each clip is re-timed once per setting ──
   const stretched = useRef(new Map<string, { key: string; buf: AudioBuffer }>());
-  const effSemis = (t: AudioTrack, key = projectKey) => (t.mode === 'speed' ? 0 : t.semis + (t.followKey && key != null && t.root != null ? keyShift(t.root, key) : 0));
-  const stretchKey = (t: AudioTrack, at: number, key: number | null) => `${at}|${t.bpm}|${t.lock}|${effSemis(t, key)}`;
-  const needsWork = (t: AudioTrack, at: number, key: number | null) => {
+  const effSemis = (t: AudioTrack, key: MusicKey | null) => (t.mode === 'speed' ? 0 : t.semis + (t.followKey && key && t.root != null ? keyShiftFull({ root: t.root, minor: t.minor ?? null }, key) : 0));
+  const stretchKey = (t: AudioTrack, at: number, key: MusicKey | null) => `${at}|${t.bpm}|${t.lock}|${effSemis(t, key)}`;
+  const needsWork = (t: AudioTrack, at: number, key: MusicKey | null) => {
     if (t.mode === 'speed') return false;
     const T = t.lock && t.bpm > 0 ? at / t.bpm : 1;
     return Math.abs(T - 1) > 1e-4 || effSemis(t, key) !== 0;
@@ -236,7 +261,7 @@ export function Studio() {
   };
   /** The buffer and playback rate for a clip at a tempo and key. While a stretch is still being
    *  made it plays sped up for a moment; `sync` makes it now (used for export). */
-  const playable = (t: AudioTrack, at: number, key: number | null, sync = false): { buf: AudioBuffer; rate: number } => {
+  const playable = (t: AudioTrack, at: number, key: MusicKey | null, sync = false): { buf: AudioBuffer; rate: number } => {
     const T = t.lock && t.bpm > 0 ? at / t.bpm : 1;
     if (t.mode === 'speed') return { buf: t.buffer, rate: T };
     if (!needsWork(t, at, key)) return { buf: t.buffer, rate: 1 };
@@ -246,20 +271,20 @@ export function Studio() {
     return { buf: t.buffer, rate: T };
   };
   useEffect(() => {
-    const todo = tracks.filter(t => needsWork(t, bpm, projectKey) && stretched.current.get(t.id)?.key !== stretchKey(t, bpm, projectKey));
+    const todo = tracks.filter(t => needsWork(t, bpm, pkey) && stretched.current.get(t.id)?.key !== stretchKey(t, bpm, pkey));
     if (!todo.length) return;
     let cancelled = false, started = false;
     const timer = setTimeout(async () => {
-      started = true; setBusy(`Fitting ${todo.length === 1 ? todo[0].name : `${todo.length} clips`} to ${bpm} BPM${projectKey != null ? ` in ${KEY_NAMES[projectKey]}` : ''}…`);
+      started = true; setBusy(`Fitting ${todo.length === 1 ? todo[0].name : `${todo.length} clips`} to ${bpm} BPM${pkey ? ` in ${keyLabel(pkey, false)}` : ''}…`);
       for (const t of todo) {
         await new Promise(r => setTimeout(r, 0));
         if (cancelled) return;
-        playable(t, bpm, projectKey, true);
+        playable(t, bpm, pkey, true);
       }
       setBusy(''); setStretchTick(n => n + 1);
     }, 250);
     return () => { cancelled = true; clearTimeout(timer); if (started) setBusy(''); };
-  }, [bpm, tracks, projectKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [bpm, tracks, projectKey, projectMinor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Chops: play one slice. A single hit rings until the slice ends (or the next chop chokes it);
   // a stutter plays just its fraction of the step. Live pads flash in time with the sound. ──
@@ -279,7 +304,8 @@ export function Studio() {
     if (el?.isConnected) el.animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: 240, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
   };
   function playChop(ctx: BaseAudioContext, g: Graph, i: number, t: number, dur: number | null, kit: ChopKit, buf: AudioBuffer, sources?: Set<AudioBufferSourceNode>) {
-    const pad = kit.pads[i] ?? newPad(), { start, end } = sliceOf(kit, i), rate = 2 ** (pad.semis / 12);
+    const pk = pkOf(live.current), follow = kit.followKey !== false && pk && kit.root != null ? keyShiftFull({ root: kit.root, minor: kit.minor ?? null }, pk) : 0;
+    const pad = kit.pads[i] ?? newPad(), { start, end } = sliceOf(kit, i), rate = 2 ** ((pad.semis + follow) / 12);
     const len = (end - start) / rate, play = dur == null ? len : Math.min(len, dur * 0.94);
     if (play <= 0.005) return;
     if (kit.mono && g.chop.last && g.chop.last.t <= t) {
@@ -321,7 +347,7 @@ export function Studio() {
     for (const tr of v.tracks) {
       const ev = evAt(tr.events, b), s = g.strips.get(tr.id);
       if (!ev || !s || !(b === ev.start || pass)) continue;
-      const { buf, rate } = playable(tr, v.bpm, v.projectKey, sync);
+      const { buf, rate } = playable(tr, v.bpm, pkOf(v), sync);
       let off = (b - ev.start + (ev.off ?? 0)) * barSec * rate;
       if (tr.loop) off %= buf.duration; else if (off >= buf.duration) continue;
       const end = Math.min(ev.start + ev.len, passEnd);
@@ -411,7 +437,7 @@ export function Studio() {
         showPos(pos);
         // Follow the playhead like a page turn
         const sc = scrollRef.current;
-        if (sc) { const x = HEAD + pos * lv.ppb; if (x > sc.scrollLeft + sc.clientWidth - 40 || x < sc.scrollLeft + HEAD) sc.scrollLeft = x - HEAD - 40; }
+        if (sc) { const hw = headW.current, x = hw + pos * lv.ppb; if (x > sc.scrollLeft + sc.clientWidth - 40 || x < sc.scrollLeft + hw) sc.scrollLeft = x - hw - 40; }
         const be = evAt(lv.beat.events, Math.floor(pos));
         const st = be ? ((Math.floor(pos) - be.start) % 2) * 16 + Math.floor((pos % 1) * 16) : -1;
         if (st !== lastStep) { lastStep = st; setStep(st); }
@@ -494,10 +520,35 @@ export function Studio() {
     const n = live.current.tracks.filter(t => /^Take \d+$/.test(t.name)).length + 1;
     const id = addTrack(buf, `Take ${n}`, r.bar, { bpm: r.bpm, tempoFrom: 'manual', confidence: 1, lock: true, loop: false, followKey: false, vol: 0.9 });
     wavBlob(buf).arrayBuffer().then(b => keepAudio(id, b));
+    detectTrackKey(id, buf, `Take ${n}`);
     setHint(`Take ${n} added at bar ${r.bar + 1}. Split it with S, or drag its edge to trim.`);
   };
   /** Keep your own audio in this browser so it is still there after a reload */
   const keepAudio = (id: string, bytes: ArrayBuffer) => putAudio(id, bytes).then(ok => { if (ok) setTracks(ts => ts.map(t => (t.id === id ? { ...t, stored: true } : t))); });
+
+  // ── Key detection: in a worker after import. It only fills a key nobody has set, so a key you
+  // picked by hand (or one from the file's ACID chunk or name) is never replaced. ──
+  const keyJobs = useRef(new Map<string, Promise<DetectedKey | null>>());
+  const detectTrackKey = (id: string, buffer: AudioBuffer, name: string) => {
+    const job = detectKeyOf(buffer);
+    keyJobs.current.set(id, job);
+    job.then(k => {
+      keyJobs.current.delete(id);
+      if (!k) return;
+      const fill = <T extends { root?: number | null; keyFrom?: string }>(x: T) => x.keyFrom !== 'manual' && x.root == null;
+      setTracks(ts => ts.map(t => (t.id === id && fill(t) ? { ...t, root: k.root, minor: k.minor, keyFrom: 'detected' as const, keyConf: k.confidence } : t)));
+      setChopKit(c => (c && c.srcId === id && fill(c) ? { ...c, root: k.root, minor: k.minor, keyFrom: 'detected' as const } : c));
+      setHint(h => `${h && !h.startsWith('Reading') ? `${h} ` : ''}Key of ${name}: ${keyLabel(k)}.`);
+    });
+    return job;
+  };
+  /** A key from the file itself: the ACID chunk's root (with the mode from the name when they agree), else the name */
+  const fileKey = (acid: AcidInfo | null, nm: string): Pick<AudioTrack, 'root' | 'minor' | 'keyFrom'> => {
+    const named = keyFromName(nm);
+    if (acid?.root != null) return { root: acid.root, minor: named?.root === acid.root ? named.minor : null, keyFrom: 'acid' };
+    if (named) return { root: named.root, minor: named.minor, keyFrom: 'name' };
+    return { root: null, minor: null };
+  };
   const toggle = () => (engine.current ? stop() : start());
 
   // When stopped, the playhead rests on the cursor
@@ -509,7 +560,7 @@ export function Studio() {
 
   // Level changes apply at once; anything that changes timing restarts from the current bar
   useEffect(() => { if (engine.current) applyLevels(engine.current.g); }, [laneVol, lanePan, laneMute, laneSolo, beat, tracks, master]); // eslint-disable-line react-hooks/exhaustive-deps
-  const restartKey = JSON.stringify([bpm, bars, stretchTick, projectKey, loopOn, region, beat.events, tracks.map(t => [t.id, t.bpm, t.lock, t.mode, t.loop, t.semis, t.followKey, t.root, t.events])]);
+  const restartKey = JSON.stringify([bpm, bars, stretchTick, projectKey, projectMinor, loopOn, region, beat.events, tracks.map(t => [t.id, t.bpm, t.lock, t.mode, t.loop, t.semis, t.followKey, t.root, t.minor, t.events])]);
   const firstRun = useRef(true);
   useEffect(() => {
     if (firstRun.current) { firstRun.current = false; return; }
@@ -524,7 +575,7 @@ export function Studio() {
   const removeTrack = (id: string) => {
     if (chopKit?.srcId === id) { setChopKit(null); setHint('That track was the chop sample, so the pads are empty now. Chop another sample to refill them.'); }
     stretched.current.delete(id); deleteAudio(id); if (clip?.id === id) setClip(null); setTracks(t => t.filter(x => x.id !== id)); if (selectedId === id) setSelectedId('beat'); };
-  const selectTrack = (id: string) => { setSelectedId(id); setDockTab(id === 'beat' ? 'beat' : 'clip'); };
+  const selectTrack = (id: string) => { setSelectedId(id); if (!compact) setDockTab(id === 'beat' ? 'beat' : id === 'chops' ? 'chops' : 'clip'); };
 
   // Clip editing: split at the start marker (or where it's playing), duplicate, delete
   const eventsOf = (id: string) => (id === 'beat' ? beat.events : id === 'chops' ? chops.events : tracks.find(t => t.id === id)?.events ?? []);
@@ -569,7 +620,7 @@ export function Studio() {
   };
 
   const addFiles = async (files: File[], at = cursor) => {
-    const added: { id: string; buffer: AudioBuffer; bpm: number; name: string }[] = [];
+    const added: { id: string; buffer: AudioBuffer; bpm: number; name: string; key: MusicKey | null }[] = [];
     const midi = files.filter(isMidi);
     if (midi.length) await importMidi(midi);
     for (const file of files.filter(isAudio)) {
@@ -578,19 +629,21 @@ export function Studio() {
         const bytes = new Uint8Array(await file.arrayBuffer());
         const { buffer, acid } = await readAudio(bytes);
         const nm = file.name.replace(/\.[^.]+$/, '');
-        const root = acid?.root ?? keyFromName(nm);
+        const key = fileKey(acid, nm), root = key.root, known = root != null ? { root, minor: key.minor ?? null } : null;
         let id: string;
         if (acid && !acid.oneShot && acid.tempo > 0) {
-          id = addTrack(buffer, nm, at, { bpm: acid.tempo, tempoFrom: 'acid', confidence: 1, root, lock: true, loop: true });
-          keepAudio(id, bytes.buffer as ArrayBuffer); added.push({ id, buffer, bpm: acid.tempo, name: nm });
-          setHint(`${file.name}: ACIDized loop, ${acid.tempo} BPM${root != null ? ` in ${KEY_NAMES[root]}` : ''}, ${acid.beats} beats. It follows your tempo${root != null && projectKey != null ? ' and key' : ''}.`);
+          id = addTrack(buffer, nm, at, { bpm: acid.tempo, tempoFrom: 'acid', confidence: 1, ...key, lock: true, loop: true });
+          keepAudio(id, bytes.buffer as ArrayBuffer); added.push({ id, buffer, bpm: acid.tempo, name: nm, key: known });
+          setHint(`${file.name}: ACIDized loop, ${acid.tempo} BPM${known ? ` in ${keyLabel(known)}` : ''}, ${acid.beats} beats. It follows your tempo${known && projectKey != null ? ' and key' : ''}.`);
         } else {
           const mono = buffer.getChannelData(0).subarray(0, Math.min(buffer.length, buffer.sampleRate * 45));
           const { bpm: found, confidence } = detectBpm(mono, buffer.sampleRate);
-          id = addTrack(buffer, nm, at, { bpm: found || live.current.bpm, tempoFrom: found ? 'detected' : 'none', confidence, root, lock: found > 0, loop: acid?.oneShot ? false : buffer.duration < 30 });
-          keepAudio(id, bytes.buffer as ArrayBuffer); added.push({ id, buffer, bpm: found || live.current.bpm, name: nm });
+          id = addTrack(buffer, nm, at, { bpm: found || live.current.bpm, tempoFrom: found ? 'detected' : 'none', confidence, ...key, lock: found > 0, loop: acid?.oneShot ? false : buffer.duration < 30 });
+          keepAudio(id, bytes.buffer as ArrayBuffer); added.push({ id, buffer, bpm: found || live.current.bpm, name: nm, key: known });
           setHint(found ? `${file.name}: ${found} BPM${confidence < 0.15 ? ', worth checking (try ×2 or ÷2 in Clip)' : ''}. It follows your tempo at its own pitch.` : `${file.name}: no clear tempo. Set it in the Clip tab.`);
         }
+        // No key in the file: listen for one (one-shots marked in their ACID chunk are skipped)
+        if (root == null && !acid?.oneShot) detectTrackKey(id, buffer, nm);
       } catch { setHint(`Couldn’t read ${file.name}. Try a WAV or MP3.`); }
     }
     setBusy('');
@@ -598,12 +651,18 @@ export function Studio() {
   };
 
   // ── Chops: slice a sample onto the pads ───────────────────────────────────
-  const makeChops = (srcId: string, buffer: AudioBuffer, srcBpm: number, name: string, mode: ChopMode, count: number, win: { from: number; to: number }) => {
+  const makeChops = (srcId: string, buffer: AudioBuffer, srcBpm: number, name: string, mode: ChopMode, count: number, win: { from: number; to: number }, key?: MusicKey | null) => {
     const d = buffer.getChannelData(0);
     const marks = mode === 'transients' ? onsets(d, buffer.sampleRate, win.from, win.to, count) : evenMarks(win.from, win.to, srcBpm, mode, count);
     if (!marks.length) { setHint('Nothing to chop in that window. Move it over the sound.'); return; }
     checkpoint();
-    setChopKit(k => ({ srcId, name, marks, end: win.to, pads: marks.map((_, i) => (k?.srcId === srcId && k.pads[i]) || newPad()), mono: k?.mono ?? true }));
+    // The pads inherit the whole file's key: passed in, kept from the last chop of this source, or the track's
+    const src = live.current.tracks.find(t => t.id === srcId), same = (k0: ChopKit | null) => k0?.srcId === srcId && k0.root != null;
+    setChopKit(k => {
+      const kk = key ? { root: key.root, minor: key.minor, keyFrom: (src?.keyFrom ?? 'detected') } : same(k) ? { root: k!.root, minor: k!.minor, keyFrom: k!.keyFrom }
+        : src?.root != null ? { root: src.root, minor: src.minor ?? null, keyFrom: src.keyFrom } : { root: null, minor: null };
+      return { srcId, name, marks, end: win.to, pads: marks.map((_, i) => (k?.srcId === srcId && k.pads[i]) || newPad()), mono: k?.mono ?? true, followKey: k?.followKey ?? true, ...kk };
+    });
     if (!live.current.chops.events.length) setChops(c => ({ ...c, events: [{ start: 0, len: live.current.bars }] }));
     if (!live.current.chopSteps.some(Boolean)) setChopSteps(starterChops(marks.length));
     setChopSel(0); setDockTab('chops');
@@ -618,9 +677,12 @@ export function Studio() {
     const added = await addFiles(files.filter(isAudio), cursor);
     const a = added[0]; if (!a) return;
     setTracks(ts => ts.map(t => (t.id === a.id ? { ...t, mute: true } : t)));
+    // Find the key on the whole file before slicing, so every pad inherits it
+    let key = a.key;
+    if (!key) { setBusy(`Finding the key of ${a.name}…`); const k = await keyJobs.current.get(a.id); setBusy(''); key = k ? { root: k.root, minor: k.minor } : null; }
     const w = defaultWindow(a.buffer.getChannelData(0), a.buffer.sampleRate, a.buffer.duration, a.bpm);
-    makeChops(a.id, a.buffer, a.bpm, a.name, 'transients', 16, w);
-    setHint(`Chopped ${a.name} onto the pads. Its full track is muted (unmute it to hear the whole vocal). Drag the slice points to fine-tune.`);
+    makeChops(a.id, a.buffer, a.bpm, a.name, 'transients', 16, w, key);
+    setHint(`Chopped ${a.name}${key ? ` (${keyLabel(key)})` : ''} onto the pads. Its full track is muted (unmute it to hear the whole vocal). Drag the slice points to fine-tune.`);
   };
   const padGraph = useRef<Graph | null>(null);
   const hitPad = (i: number) => {
@@ -777,11 +839,116 @@ export function Studio() {
     setName(FRESH.name); setPattern(emptyPattern()); setBpm(FRESH.bpm); setSwing(FRESH.swing); setHumanize(FRESH.humanize); setRoll(FRESH.roll);
     setBars(FRESH.bars); setLaneVol(fullLanes(0.8)); setLanePan(fullLanes(0)); setLaneMute(fullLanes(false)); setLaneSolo(fullLanes(false));
     setBeat({ vol: 0.9, pan: 0, mute: false, solo: false, events: [{ start: 0, len: FRESH.bars }] });
-    setTracks([]); setProjectKey(null); setLoopOn(false); setRegion({ start: 0, len: 4 }); setCursor(0); setMaster(1);
+    setTracks([]); setProjectKey(null); setProjectMinor(null); setLoopOn(false); setRegion({ start: 0, len: 4 }); setCursor(0); setMaster(1);
     setSamples(s => Object.fromEntries(Object.entries(s).filter(([, v]) => v?.from === 'kit')));
     setSelectedId('beat'); setDockTab('beat'); setConfirmNew(false);
+    fileHandle.current = null; setLinkedFile(null); deleteMeta('projectFile');
     setHint('New project. Program a beat below, add loops from Sounds, or drop your own audio on the timeline.');
   };
+
+  // ── Project files: the whole song, its audio included, in one file you keep ──
+  // Chrome and Edge (File System Access): pick a place once, then it saves there as you work.
+  // Everywhere else: Save downloads the file and Open reads one back with a file picker.
+  type Writable = { write(d: Blob): Promise<void>; close(): Promise<void> };
+  type FileHandle = { name: string; getFile(): Promise<File>; createWritable(): Promise<Writable>; queryPermission?(o: { mode: 'readwrite' }): Promise<PermissionState>; requestPermission?(o: { mode: 'readwrite' }): Promise<PermissionState> };
+  type Pickers = { showSaveFilePicker(o: object): Promise<FileHandle>; showOpenFilePicker(o: object): Promise<FileHandle[]> };
+  const fsa = typeof window !== 'undefined' && 'showSaveFilePicker' in window && 'showOpenFilePicker' in window;
+  const FILE_TYPES = [{ description: 'Jersey Club Studio project', accept: { 'application/octet-stream': [PROJECT_EXT] } }];
+  const fileHandle = useRef<FileHandle | null>(null);
+  /** The file this song saves to; ok is false until the browser lets us write without asking */
+  const [linkedFile, setLinkedFile] = useState<{ name: string; ok: boolean } | null>(null);
+  const openInput = useRef<HTMLInputElement>(null);
+  useEffect(() => { // after a reload, link the same file again (writing may need one click on Save)
+    if (!fsa) return;
+    getMeta<FileHandle>('projectFile').then(async h => {
+      if (!h?.createWritable) return;
+      fileHandle.current = h;
+      const perm = await h.queryPermission?.({ mode: 'readwrite' }).catch(() => 'prompt');
+      setLinkedFile({ name: h.name, ok: perm === 'granted' });
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** The song plus every track's own audio (as imported, or recorded) packed into one file */
+  const projectBytes = async () => {
+    const s = savedNow(), audio: Record<string, Uint8Array> = {};
+    for (const t of tracks.filter(x => !x.src)) audio[t.id] = new Uint8Array((await getAudio(t.id)) ?? (await wavBlob(t.buffer).arrayBuffer()));
+    s.libTracks = tracks.filter(t => t.src || audio[t.id]).map(({ buffer: _b, peaks: _p, ...rest }) => (audio[rest.id] ? { ...rest, stored: true } : rest));
+    return packProject(s as unknown as Record<string, unknown>, audio);
+  };
+  const latestBytes = useRef(projectBytes); latestBytes.current = projectBytes;
+  const writing = useRef<Promise<boolean> | null>(null), writeAgain = useRef(false);
+  /** Write the linked file. Changes made during a write are written straight after it. */
+  const writeFile = (): Promise<boolean> => {
+    const h = fileHandle.current;
+    if (!h) return Promise.resolve(false);
+    if (writing.current) { writeAgain.current = true; return writing.current; }
+    writing.current = (async () => {
+      try {
+        do { writeAgain.current = false; const data = await latestBytes.current(), w = await h.createWritable(); await w.write(new Blob([data])); await w.close(); } while (writeAgain.current);
+        return true;
+      } catch { setLinkedFile(f => f && { ...f, ok: false }); return false; } finally { writing.current = null; }
+    })();
+    return writing.current;
+  };
+  // Autosave to the linked file, a moment after each change
+  useEffect(() => {
+    if (!linkedFile?.ok || opening.current) return;
+    const t = setTimeout(() => { writeFile(); }, 1500);
+    return () => clearTimeout(t);
+  }, [linkedFile?.ok, name, pattern, bpm, swing, humanize, roll, bars, laneVol, lanePan, laneMute, laneSolo, beat, tracks, chopKit, chopSteps, chops, projectKey, projectMinor, loopOn, region, master]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const saveProject = async () => {
+    persistStorage();
+    if (fsa) {
+      try {
+        let h = fileHandle.current;
+        if (!h) h = await (window as unknown as Pickers).showSaveFilePicker({ suggestedName: `${fileBase}${PROJECT_EXT}`, types: FILE_TYPES });
+        else if ((await h.queryPermission?.({ mode: 'readwrite' })) !== 'granted' && (await h.requestPermission?.({ mode: 'readwrite' })) !== 'granted') {
+          setHint(`The browser didn’t allow saving to ${h.name}. Press Save again to allow it.`); return;
+        }
+        fileHandle.current = h; putMeta('projectFile', h);
+        setBusy(`Saving ${h.name}…`); const ok = await writeFile(); setBusy('');
+        if (ok) { setLinkedFile({ name: h.name, ok: true }); setHint(`Saved to ${h.name}. It keeps saving there as you work.`); }
+        else { fileHandle.current = null; setLinkedFile(null); deleteMeta('projectFile'); setHint(`Couldn’t write ${h.name}. Press Save to pick another place.`); }
+      } catch (e) { setBusy(''); if ((e as Error)?.name !== 'AbortError') setHint('Couldn’t save the project file. Try again, or export a WAV to be safe.'); }
+      return;
+    }
+    setBusy('Saving…');
+    try {
+      const data = await projectBytes();
+      saveFile(new Blob([data], { type: 'application/octet-stream' }), `${fileBase}${PROJECT_EXT}`);
+      setHint(`Downloaded ${fileBase}${PROJECT_EXT}. Open it here on any device to carry on, audio included.`);
+    } catch { setHint('Couldn’t save the project file. Try again, or export a WAV to be safe.'); }
+    setBusy('');
+  };
+
+  /** Open a project file: its audio goes into this browser's storage, then the studio reloads into it */
+  const loadProjectFile = async (file: File, handle: FileHandle | null) => {
+    let parsed: ReturnType<typeof unpackProject>;
+    try { parsed = unpackProject(new Uint8Array(await file.arrayBuffer())); }
+    catch (e) { setHint(e instanceof ProjectFileError ? e.message : `Couldn’t open ${file.name}.`); return; }
+    if ((tracks.length || events(pattern).length) && !window.confirm(`Open ${file.name}? It replaces the song in the studio now.`)) return;
+    opening.current = true; stop(); setBusy(`Opening ${file.name}…`);
+    const fail = (msg: string) => { opening.current = false; setBusy(''); setHint(msg); };
+    await clearAudio();
+    for (const [id, data] of Object.entries(parsed.audio)) {
+      if (!(await putAudio(id, data.slice().buffer as ArrayBuffer))) return fail('This browser is out of room for the project’s audio. Free some space and try again.');
+    }
+    const p = parsed.manifest.project as Partial<Saved>;
+    if (Array.isArray(p.libTracks)) p.libTracks = p.libTracks.map(t => (parsed.audio[t.id] ? { ...t, stored: true } : t));
+    try { localStorage.setItem(STORE, JSON.stringify(p)); } catch { return fail('This browser is out of room for the project. Free some space and try again.'); }
+    if (handle) await putMeta('projectFile', handle); else await deleteMeta('projectFile');
+    persistStorage();
+    window.location.reload();
+  };
+  const openProject = async () => {
+    if (!fsa) { openInput.current?.click(); return; }
+    try {
+      const [h] = await (window as unknown as Pickers).showOpenFilePicker({ types: FILE_TYPES });
+      if (h) await loadProjectFile(await h.getFile(), h);
+    } catch (e) { if ((e as Error)?.name !== 'AbortError') setHint('Couldn’t open that file.'); }
+  };
+  const saveTitle = linkedFile ? `Saving to ${linkedFile.name}${linkedFile.ok ? ' as you work' : '. Press to allow saving again'}` : fsa ? 'Save the project to a file. It keeps saving there as you work' : 'Download the project as one file, audio included';
 
   const fileBase = (name.trim() || 'jersey-club-beat').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'jersey-club-beat';
   const exportWav = async () => {
@@ -832,9 +999,11 @@ export function Studio() {
       setBpm(clamp(Math.round(60000 / avg), 60, 200));
     }
   };
+  const saveRef = useRef(saveProject); saveRef.current = saveProject;
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       const el = ev.target as HTMLElement, tag = el?.tagName;
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); saveRef.current(); return; } // Save project, not the web page
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       const mod = ev.ctrlKey || ev.metaKey, k = ev.key.toLowerCase();
       if (mod && k === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
@@ -870,186 +1039,313 @@ export function Studio() {
     ...(chopKit ? [{ id: 'chops', name: 'Chops', color: '#FF4FA3', ...chops, set: (x: Partial<BeatTrack>) => updateChops(x) }] : []),
     ...tracks.map(t => ({ id: t.id, name: t.name, color: t.color, vol: t.vol, pan: t.pan, mute: t.mute, solo: t.solo, filter: t.filter, verb: t.verb, set: (x: Partial<AudioTrack>) => updateTrack(t.id, x) })),
   ];
-  const status = busy || hint || 'Space plays. D paints clips, V moves and resizes, E erases. Click a clip, then S splits it at the marker, Ctrl+D duplicates, Delete removes. R records, M is the click, L loops.';
+  const status = busy || hint || (compact
+    ? ({
+        song: 'Press play. Move: tap a clip, then drag it. Draw paints clips with your finger. The tool bar splits, copies and deletes the selected clip.',
+        beat: 'Pick a drum, then tap the grid. Triplet buttons turn a beat into three quick hits.',
+        chops: 'Load a sample, press Chop, then tap the pads. Rec pads writes what you play into the pattern.',
+        sounds: 'Tap a loop to hear it, then add it to the song.',
+        mixer: 'Levels, filter and reverb for every track.',
+        clip: 'Tempo, key and transpose for the selected track.',
+      } as Record<string, string>)[view] ?? ''
+    : 'Space plays. D paints clips, V moves and resizes, E erases. Click a clip, then S splits it at the marker, Ctrl+D duplicates, Delete removes. R records, M is the click, L loops.');
+  const sq = compact ? 'w-10 h-10' : 'w-8 h-8';
   const toolButton = (id: Tool, label: string, key: string, Icon: typeof Pencil) => (
     <button onClick={() => setTool(id)} aria-pressed={tool === id} aria-label={`${label} tool (${key})`} title={`${label} (${key})`}
-      className="w-8 h-8 rounded-md flex items-center justify-center" style={{ background: tool === id ? C.accent : C.raised, border: `1px solid ${tool === id ? C.accent : C.line}`, color: tool === id ? '#fff' : C.dim }}>
+      className={`${sq} shrink-0 rounded-md flex items-center justify-center`} style={{ background: tool === id ? C.accent : C.raised, border: `1px solid ${tool === id ? C.accent : C.line}`, color: tool === id ? '#fff' : C.dim }}>
       <Icon className="w-3.5 h-3.5" aria-hidden="true" />
     </button>
   );
   const tabs: [DockTab, string, typeof Drum][] = [['beat', 'Beat editor', Drum], ['chops', 'Chops', Scissors], ['sounds', 'Sounds', Library], ['mixer', 'Mixer', SlidersVertical], ['clip', 'Clip', AudioWaveform]];
 
-  return (
-    <div className="w-full max-w-[1600px] mx-auto pb-10 flex flex-col gap-5">
-      <div className="overflow-x-auto rounded-xl" style={{ border: `1px solid ${C.line}`, boxShadow: '0 20px 60px rgba(0,0,0,0.5)' }}>
-        <div className="min-w-[1080px] flex flex-col text-[#ECE6F7]" style={{ height: 'max(640px, calc(100dvh - 8.5rem))', background: C.frame }}>
+  // ── Pieces shared by the full layout and the compact (phone and tablet) layout ──
+  const newDialog = confirmNew && (
+    <div role="dialog" aria-label="Start a new project" className="absolute top-10 left-0 z-50 w-72 max-w-[calc(100vw-2rem)] p-3 rounded-lg text-xs" style={{ background: C.panel, border: `1px solid ${C.line}`, boxShadow: '0 12px 30px rgba(0,0,0,0.6)' }}>
+      <p className="text-[#ECE6F7] font-semibold">Start a new project?</p>
+      <p className="text-[#A99DBF] mt-1">This clears the song, the beat, your loaded sounds and tracks on this device. Export first if you want to keep it.</p>
+      <div className="flex gap-2 mt-3">
+        <button onClick={() => { newProject(); setMenuOpen(false); }} className="h-9 px-3 rounded-md font-bold text-white" style={{ background: C.hot }}>Clear and start new</button>
+        <button onClick={() => setConfirmNew(false)} className={`${toolBtn} h-9`} style={toolStyle}>Cancel</button>
+      </div>
+    </div>
+  );
+  const undoRedo = <>
+    <button onClick={undo} disabled={!past.current.length} className={`${toolBtn} ${compact ? 'h-10 w-10 justify-center' : 'h-8'}`} style={toolStyle} aria-label="Undo" title="Undo (Ctrl+Z)"><Undo2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
+    <button onClick={redo} disabled={!future.current.length} className={`${toolBtn} ${compact ? 'h-10 w-10 justify-center' : 'h-8'}`} style={toolStyle} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><Redo2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
+  </>;
+  const clipTools = <>
+    <button onClick={splitClip} aria-label="Split the clip at the marker (S)" title="Split the clip at the marker (S)" className={`${sq} shrink-0 rounded-md flex items-center justify-center hover:bg-[#251C37]`} style={toolStyle}><Scissors className="w-3.5 h-3.5" aria-hidden="true" /></button>
+    <button onClick={duplicateClip} aria-label="Duplicate the selected clip (Ctrl+D)" title="Duplicate the selected clip (Ctrl+D)" className={`${sq} shrink-0 rounded-md flex items-center justify-center hover:bg-[#251C37]`} style={toolStyle}><Copy className="w-3.5 h-3.5" aria-hidden="true" /></button>
+    {compact && <button onClick={deleteClip} disabled={!clip} aria-label="Delete the selected clip" className={`${sq} shrink-0 rounded-md flex items-center justify-center disabled:opacity-40`} style={toolStyle}><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></button>}
+  </>;
+  const backBtn = <button onClick={() => { stop(); setCursor(loopOn ? region.start : 0); }} aria-label="Go to the start" title="Go to the start (Home)" className={`${compact ? 'w-10 h-11' : 'w-8 h-9'} shrink-0 rounded-md flex items-center justify-center hover:bg-[#251C37]`} style={toolStyle}><SkipBack className="w-3.5 h-3.5" aria-hidden="true" /></button>;
+  const playBtn = (
+    <button onClick={toggle} aria-label={playing ? 'Stop' : 'Play'} title="Play / stop (Space)" className={`${compact ? 'w-14 h-11' : 'w-12 h-9'} shrink-0 rounded-md flex items-center justify-center`}
+      style={{ background: playing ? C.lcd : 'linear-gradient(135deg, #9D00FF, #FF0080)', color: playing ? '#05030A' : '#fff' }}>
+      {playing ? <Square className="w-4 h-4 fill-current" aria-hidden="true" /> : <Play className="w-4 h-4 fill-current" aria-hidden="true" />}
+    </button>
+  );
+  const recBtn = (
+    <button onClick={record} aria-pressed={!!recording} aria-label={recording ? 'Stop recording' : 'Record from the microphone (R)'} title={recording ? 'Stop recording' : 'Record a take from the microphone at the marker (R)'}
+      className={`${compact ? 'w-11 h-11' : 'w-9 h-9'} shrink-0 rounded-md flex items-center justify-center`} style={{ background: recording ? '#FF3355' : C.raised, border: `1px solid ${recording ? '#FF3355' : C.line}` }}>
+      <Mic className="w-3.5 h-3.5" aria-hidden="true" style={{ color: recording ? '#fff' : '#FF5577' }} />
+    </button>
+  );
+  const loopToggle = <Toggle on={loopOn} onClick={() => setLoopOn(x => !x)} label="Loop the region" color={C.amber} title="Loop the region (L)"><Repeat className="w-3.5 h-3.5" aria-hidden="true" /></Toggle>;
+  const clickToggle = <Toggle on={metronome} onClick={() => setMetronome(x => !x)} label="Metronome click (M)" color={C.lcd} title="Metronome click (M)"><Timer className="w-3.5 h-3.5" aria-hidden="true" /></Toggle>;
+  const lcd = (
+    <div className={`pl-3 pr-2 ${compact ? 'h-11 flex-1 min-w-0' : 'h-10'} rounded-md flex items-center gap-2.5 font-mono`} style={lcdStyle}>
+      <div className="flex flex-col justify-center">
+        <span ref={posText} className="text-base leading-none font-bold tabular-nums">001.1.1</span>
+        <span ref={timeText} className="text-[10px] leading-none mt-1 opacity-80 tabular-nums">00:00.000</span>
+      </div>
+      <div className="flex flex-col items-center justify-center gap-1.5" aria-hidden="true">
+        <div className="flex gap-1">{[0, 1, 2, 3].map(i => <span key={i} ref={el => { leds.current[i] = el; }} className="w-1.5 h-1.5 rounded-full" style={{ background: i === 0 ? C.hot : C.lcd, opacity: 0.16 }} />)}</div>
+        <canvas ref={specRef} width={96} height={28} className="hidden 2xl:block w-12 h-3.5" />
+      </div>
+    </div>
+  );
+  const tempoBox = (
+    <div className={`pl-2.5 pr-1 ${compact ? 'h-11' : 'h-10'} shrink-0 rounded-md flex items-center gap-1 font-mono`} style={lcdStyle}>
+      <label className="flex flex-col justify-center">
+        <span className="text-[9px] leading-none opacity-70">tempo</span>
+        <input type="number" inputMode="numeric" min={60} max={200} step={1} value={bpm} onChange={e => setBpm(clamp(Number(e.target.value) || 140, 60, 200))} aria-label="Tempo in BPM"
+          className="w-11 bg-transparent text-lg leading-none font-bold tabular-nums mt-0.5" style={{ color: C.lcd }} />
+      </label>
+      {!compact && <div className="flex flex-col gap-0.5">
+        <button onClick={() => setBpm(b => clamp(Math.round(b * 2), 60, 200))} className="h-4 px-1 rounded text-[9px] leading-none hover:bg-[#1B1428]" aria-label="Double the tempo" title="Double the tempo">×2</button>
+        <button onClick={() => setBpm(b => clamp(Math.round(b / 2), 60, 200))} className="h-4 px-1 rounded text-[9px] leading-none hover:bg-[#1B1428]" aria-label="Halve the tempo" title="Halve the tempo">÷2</button>
+      </div>}
+      <button onClick={tap} className={`${compact ? 'h-9' : 'h-8'} px-1.5 rounded text-[10px] font-bold hover:bg-[#1B1428]`} style={{ border: `1px solid ${C.line}` }} title="Tap along to set the tempo">TAP</button>
+    </div>
+  );
+  const keySelect = (
+    <label className={`px-2.5 ${compact ? 'h-11' : 'h-10'} rounded-md flex flex-col justify-center font-mono`} style={lcdStyle}>
+      <span className="text-[9px] leading-none opacity-70">key</span>
+      <select value={projectKey == null ? '' : projectMinor == null ? `${projectKey}` : `${projectKey}:${projectMinor ? 'm' : 'M'}`} aria-label="Project key"
+        onChange={e => { const [r, m] = e.target.value.split(':'); setProjectKey(r === '' ? null : Number(r)); setProjectMinor(m == null ? null : m === 'm'); }}
+        className="bg-transparent text-sm font-bold leading-none mt-0.5" style={{ color: C.lcd }}>
+        <option value="">none</option>
+        {projectKey != null && projectMinor == null && <option value={`${projectKey}`}>{KEY_NAMES[projectKey]}</option>}
+        {KEY_NAMES.flatMap((k, i) => [false, true].map(minor => <option key={`${k}${minor}`} value={`${i}:${minor ? 'm' : 'M'}`}>{k}{minor ? 'm' : ''} {camelot(i, minor)}</option>))}
+      </select>
+    </label>
+  );
+  const lengthZoom = <>
+    <label className="flex items-center" title="Song length">
+      <select value={bars} onChange={e => setBars(Number(e.target.value))} className={`${compact ? 'h-9' : 'h-6'} px-1 rounded text-xs text-white`} style={{ background: C.well, border: `1px solid ${C.line}` }} aria-label="Song length">
+        {BAR_OPTIONS.map(b => <option key={b} value={b}>{b} bars</option>)}
+      </select>
+    </label>
+    <label className="flex items-center gap-1 text-[#A99DBF]" title="Zoom the timeline">
+      <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
+      <input type="range" min={20} max={200} value={ppb} onChange={e => setPpb(Number(e.target.value))} aria-label="Timeline zoom" className={`${compact ? 'w-28' : 'w-14'} accent-[#9D00FF]`} />
+    </label>
+  </>;
+  const trackView = (
+    <TrackView bars={bars} ppb={ppb} tool={tool} bpm={bpm} beat={beat} tracks={tracks} kicks={kicks}
+      selectedId={selectedId} onSelect={selectTrack} setEvents={setEvents} updateBeat={updateBeat} updateTrack={updateTrack} removeTrack={removeTrack}
+      cursor={cursor} setCursor={b => { setCursor(b); if (engine.current) { stop(true); start(b); } }} loopOn={loopOn} region={region} setRegion={r => { setRegion(r); setLoopOn(true); }}
+      onDropFiles={addFiles} onDropLoop={(id, bar) => { const l = LOOPS.find(x => x.id === id); if (l) addLoop(l, bar); }} onAddAudio={f => addFiles(f)}
+      playheadRef={playheadRef} scrollRef={scrollRef} register={register} onHint={setHint}
+      clip={clip} onSelectClip={setClip} recording={recording}
+      chops={chopKit ? { track: chops, steps: chopSteps, name: chopKit.name } : null} updateChops={updateChops} compact={compact} />
+  );
+  const panelBody = (tab: DockTab) => {
+    if (tab === 'beat') return (
+      <BeatEditor pattern={pattern} setPattern={fn => setPattern(fn)} checkpoint={checkpoint} setHint={setHint} compact={compact}
+        selected={selectedLane} setSelected={setSelectedLane} step={playing ? step : -1} samples={samples}
+        laneVol={laneVol} setLaneVol={setLaneVol} lanePan={lanePan} setLanePan={setLanePan} laneMute={laneMute} setLaneMute={setLaneMute} laneSolo={laneSolo} setLaneSolo={setLaneSolo}
+        onAudition={audition} onLoadSound={loadLaneSound} onResetSound={resetLaneSound} onLoadPreset={loadPreset}
+        controls={<>
+          <div className="flex items-center gap-1.5">
+            <Knob size={compact ? 30 : 24} value={swing} min={50} max={75} reset={50} onChange={v => setSwing(Math.round(v))} label="Swing" format={v => `${Math.round(v)}%`} onHint={setHint} />
+            <span className="text-[10px] text-[#A99DBF] leading-tight">Swing<span className="block text-white font-mono">{swing}%</span></span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Knob size={compact ? 30 : 24} value={humanize} min={0} max={1} reset={0} onChange={setHumanize} label="Humanize" color={C.lcd} format={v => `${Math.round(v * 100)}%`} onHint={setHint} />
+            <span className="text-[10px] text-[#A99DBF] leading-tight">Humanize<span className="block text-white font-mono">{Math.round(humanize * 100)}%</span></span>
+          </div>
+          <Toggle on={roll} onClick={() => setRoll(r => !r)} label="Kick roll at the end of every 2 bars" color={C.hot}>Roll</Toggle>
+        </>} />
+    );
+    if (tab === 'chops') {
+      const src = chopKit ? tracks.find(t => t.id === chopKit.srcId) : undefined;
+      return (
+        <ChopPanel kit={src ? chopKit : null} buffer={src?.buffer ?? null} srcBpm={src?.bpm ?? bpm} compact={compact}
+          sources={tracks.map(t => ({ id: t.id, name: t.name, bpm: t.bpm, buffer: t.buffer }))}
+          steps={chopSteps} setSteps={setChopSteps} checkpoint={checkpoint} step={playing && chopKit ? chopStep : -1}
+          selected={chopSel} setSelected={setChopSel} padRec={padRec} setPadRec={setPadRec} playing={playing}
+          registerPad={(i, el) => { padEls.current[i] = el; }} onPad={hitPad}
+          onChop={(id, mode, count, win) => { const t = tracks.find(x => x.id === id); if (t) makeChops(t.id, t.buffer, t.bpm, t.name, mode, count, win); }}
+          setKit={fn => setChopKit(k => (k ? fn(k) : k))} onDropFiles={chopFiles} onHint={setHint} />
+      );
+    }
+    if (tab === 'sounds') return (
+      <SoundBrowser loops={LOOPS} patterns={MIDI_PATTERNS} previewId={previewId} bpm={bpm} playing={playing} busy={!!busy} compact={compact}
+        onPreview={togglePreview} onAdd={l => addLoop(l)} onAddKit={addKit} onLoadPattern={loadMidiPattern} onImportMidi={importMidi} />
+    );
+    if (tab === 'mixer') return <Mixer strips={strips} master={master} setMaster={setMaster} register={register} onHint={setHint} />;
+    return (
+      <ClipPanel track={selTrack} bpm={bpm} projectKey={projectKey} projectMinor={projectMinor} update={p => selTrack && updateTrack(selTrack.id, p)} compact={compact}
+        onRemove={() => selTrack && removeTrack(selTrack.id)} onExportAcid={() => selTrack && exportAcid(selTrack)} onChop={() => selTrack && chopTrack(selTrack)} />
+    );
+  };
+  const views: ['song' | DockTab, string, typeof Drum][] = [['song', 'Song', ListMusic], ['beat', 'Beat', Drum], ['chops', 'Chops', Scissors], ['sounds', 'Sounds', Library], ['mixer', 'Mixer', SlidersVertical], ['clip', 'Clip', AudioWaveform]];
 
-          {/* ── Toolbar and transport ── */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 shrink-0" style={{ background: C.panel, borderBottom: `1px solid ${C.line}` }}>
-            <div className="flex flex-col shrink-0 w-[104px]">
-              <h1 className="text-[11px] font-semibold text-[#A99DBF] leading-none whitespace-nowrap">Jersey Club Studio</h1>
-              <input value={name} onChange={e => setName(e.target.value.slice(0, 60))} aria-label="Project name"
-                className="mt-1 bg-transparent text-sm font-bold text-white truncate rounded px-1 -mx-1 hover:bg-[#1B1428] focus:bg-[#07050C]" />
-            </div>
-            <div className="flex items-center gap-1.5 relative">
-              <button onClick={() => setConfirmNew(v => !v)} aria-expanded={confirmNew} aria-label="New project" className={`${toolBtn} h-8`} style={toolStyle} title="Start a new project on this device"><FilePlus2 className="w-3.5 h-3.5" aria-hidden="true" /><span className="hidden 2xl:inline">New</span></button>
-              {confirmNew && (
-                <div role="dialog" aria-label="Start a new project" className="absolute top-10 left-0 z-40 w-72 p-3 rounded-lg text-xs" style={{ background: C.panel, border: `1px solid ${C.line}`, boxShadow: '0 12px 30px rgba(0,0,0,0.6)' }}>
-                  <p className="text-[#ECE6F7] font-semibold">Start a new project?</p>
-                  <p className="text-[#A99DBF] mt-1">This clears the song, the beat, your loaded sounds and tracks on this device. Export first if you want to keep it.</p>
-                  <div className="flex gap-2 mt-3">
-                    <button onClick={newProject} className="h-8 px-3 rounded-md font-bold text-white" style={{ background: C.hot }}>Clear and start new</button>
-                    <button onClick={() => setConfirmNew(false)} className={`${toolBtn} h-8`} style={toolStyle}>Cancel</button>
-                  </div>
-                </div>
-              )}
-              <button onClick={undo} disabled={!past.current.length} className={`${toolBtn} h-8`} style={toolStyle} aria-label="Undo" title="Undo (Ctrl+Z)"><Undo2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
-              <button onClick={redo} disabled={!future.current.length} className={`${toolBtn} h-8`} style={toolStyle} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><Redo2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
-            </div>
-            <div className="flex items-center gap-1" role="group" aria-label="Edit tools">
-              {toolButton('draw', 'Draw', 'D', Pencil)}{toolButton('select', 'Select and move', 'V', MousePointer2)}{toolButton('erase', 'Erase', 'E', Eraser)}
-              <button onClick={splitClip} aria-label="Split the clip at the marker (S)" title="Split the clip at the marker (S)" className="w-8 h-8 rounded-md flex items-center justify-center hover:bg-[#251C37]" style={toolStyle}><Scissors className="w-3.5 h-3.5" aria-hidden="true" /></button>
-              <button onClick={duplicateClip} aria-label="Duplicate the selected clip (Ctrl+D)" title="Duplicate the selected clip (Ctrl+D)" className="w-8 h-8 rounded-md flex items-center justify-center hover:bg-[#251C37]" style={toolStyle}><Copy className="w-3.5 h-3.5" aria-hidden="true" /></button>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <button onClick={() => { stop(); setCursor(loopOn ? region.start : 0); }} aria-label="Go to the start" title="Go to the start (Home)" className="w-8 h-9 rounded-md flex items-center justify-center hover:bg-[#251C37]" style={toolStyle}><SkipBack className="w-3.5 h-3.5" aria-hidden="true" /></button>
-              <button onClick={toggle} aria-label={playing ? 'Stop' : 'Play'} title="Play / stop (Space)" className="w-12 h-9 rounded-md flex items-center justify-center"
-                style={{ background: playing ? C.lcd : 'linear-gradient(135deg, #9D00FF, #FF0080)', color: playing ? '#05030A' : '#fff' }}>
-                {playing ? <Square className="w-4 h-4 fill-current" aria-hidden="true" /> : <Play className="w-4 h-4 fill-current" aria-hidden="true" />}
-              </button>
-              <button onClick={record} aria-pressed={!!recording} aria-label={recording ? 'Stop recording' : 'Record from the microphone (R)'} title={recording ? 'Stop recording' : 'Record a take from the microphone at the marker (R)'}
-                className="w-9 h-9 rounded-md flex items-center justify-center" style={{ background: recording ? '#FF3355' : C.raised, border: `1px solid ${recording ? '#FF3355' : C.line}` }}>
-                <Mic className="w-3.5 h-3.5" aria-hidden="true" style={{ color: recording ? '#fff' : '#FF5577' }} />
-              </button>
-              <Toggle on={loopOn} onClick={() => setLoopOn(x => !x)} label="Loop the region" color={C.amber} title="Loop the region (L)"><Repeat className="w-3.5 h-3.5" aria-hidden="true" /></Toggle>
-              <Toggle on={metronome} onClick={() => setMetronome(x => !x)} label="Metronome click (M)" color={C.lcd} title="Metronome click (M)"><Timer className="w-3.5 h-3.5" aria-hidden="true" /></Toggle>
-            </div>
-            <div className="flex items-stretch gap-1.5 font-mono">
-              <div className="pl-3 pr-2 h-10 rounded-md flex items-center gap-2.5" style={lcdStyle}>
-                <div className="flex flex-col justify-center">
-                  <span ref={posText} className="text-base leading-none font-bold tabular-nums">001.1.1</span>
-                  <span ref={timeText} className="text-[10px] leading-none mt-1 opacity-80 tabular-nums">00:00.000</span>
-                </div>
-                <div className="flex flex-col items-center justify-center gap-1.5" aria-hidden="true">
-                  <div className="flex gap-1">{[0, 1, 2, 3].map(i => <span key={i} ref={el => { leds.current[i] = el; }} className="w-1.5 h-1.5 rounded-full" style={{ background: i === 0 ? C.hot : C.lcd, opacity: 0.16 }} />)}</div>
-                  <canvas ref={specRef} width={96} height={28} className="hidden 2xl:block w-12 h-3.5" />
-                </div>
-              </div>
-              <div className="pl-2.5 pr-1 h-10 rounded-md flex items-center gap-1" style={lcdStyle}>
-                <label className="flex flex-col justify-center">
-                  <span className="text-[9px] leading-none opacity-70">tempo</span>
-                  <input type="number" min={60} max={200} step={1} value={bpm} onChange={e => setBpm(clamp(Number(e.target.value) || 140, 60, 200))} aria-label="Tempo in BPM"
-                    className="w-11 bg-transparent text-lg leading-none font-bold tabular-nums mt-0.5" style={{ color: C.lcd }} />
-                </label>
-                <div className="flex flex-col gap-0.5">
-                  <button onClick={() => setBpm(b => clamp(Math.round(b * 2), 60, 200))} className="h-4 px-1 rounded text-[9px] leading-none hover:bg-[#1B1428]" aria-label="Double the tempo" title="Double the tempo">×2</button>
-                  <button onClick={() => setBpm(b => clamp(Math.round(b / 2), 60, 200))} className="h-4 px-1 rounded text-[9px] leading-none hover:bg-[#1B1428]" aria-label="Halve the tempo" title="Halve the tempo">÷2</button>
-                </div>
-                <button onClick={tap} className="h-8 px-1.5 rounded text-[10px] font-bold hover:bg-[#1B1428]" style={{ border: `1px solid ${C.line}` }} title="Tap along to set the tempo">TAP</button>
-              </div>
-              <label className="px-2.5 h-10 rounded-md flex flex-col justify-center" style={lcdStyle}>
-                <span className="text-[9px] leading-none opacity-70">key</span>
-                <select value={projectKey ?? ''} onChange={e => setProjectKey(e.target.value === '' ? null : Number(e.target.value))} aria-label="Project key"
-                  className="bg-transparent text-sm font-bold leading-none mt-0.5" style={{ color: C.lcd }}>
-                  <option value="">none</option>
-                  {KEY_NAMES.map((k, i) => <option key={k} value={i}>{k}</option>)}
-                </select>
-              </label>
-            </div>
-            <div className="ml-auto flex items-center gap-2">
-              <Meter id="master" register={register} className="hidden 2xl:block w-12 h-2.5" />
-              <button onClick={exportWav} disabled={!!busy} className={`${toolBtn} h-8`} style={toolStyle} title={loopOn ? 'Render the loop region to WAV' : 'Render the whole song to WAV'}><FileAudio className="w-3.5 h-3.5" aria-hidden="true" /> WAV</button>
-              <button onClick={exportStems} disabled={!!busy} aria-label="Export stems" className={`${toolBtn} h-8`} style={toolStyle} title={`Every track as its own WAV${loopOn ? ' (loop region)' : ''}, lined up for any DAW`}><Layers className="w-3.5 h-3.5" aria-hidden="true" /><span className="hidden 2xl:inline">Stems</span></button>
-              <button onClick={exportMidi} className={`${toolBtn} h-8`} style={toolStyle} title="The beat as MIDI with velocity and triplets"><Download className="w-3.5 h-3.5" aria-hidden="true" /> MIDI</button>
+  const compactFrame = (
+    <div className="relative rounded-xl overflow-hidden flex flex-col text-[#ECE6F7] h-[calc(100dvh-210px)] md:h-[calc(100dvh-7.5rem)] min-h-[500px]" style={{ background: C.frame, border: `1px solid ${C.line}` }}>
+      <div className="px-2.5 py-2 flex flex-col gap-2 shrink-0" style={{ background: C.panel, borderBottom: `1px solid ${C.line}` }}>
+        <div className="flex items-center gap-1.5 relative">
+          <div className="flex-1 min-w-0">
+            <h1 className="text-[10px] font-semibold text-[#A99DBF] leading-none">Jersey Club Studio</h1>
+            <input value={name} onChange={e => setName(e.target.value.slice(0, 60))} aria-label="Project name" className="w-full bg-transparent text-sm font-bold text-white truncate rounded focus:bg-[#07050C]" />
+          </div>
+          {undoRedo}
+          <button onClick={() => setMenuOpen(v => !v)} aria-expanded={menuOpen} aria-label="Project and export" className="h-10 px-3 rounded-md text-xs font-bold flex items-center gap-1.5" style={{ background: menuOpen ? C.accent : C.raised, border: `1px solid ${menuOpen ? C.accent : C.line}` }}>
+            <MoreHorizontal className="w-4 h-4" aria-hidden="true" /> Export
+          </button>
+        </div>
+        <div className="flex items-center gap-1.5">{backBtn}{playBtn}{recBtn}{lcd}{tempoBox}</div>
+      </div>
+
+      {menuOpen && <>
+        <div className="absolute inset-0 z-30" style={{ background: 'rgba(5,3,10,0.55)' }} onClick={() => { setMenuOpen(false); setConfirmNew(false); }} aria-hidden="true" />
+        <div role="dialog" aria-label="Project and export" className="absolute z-40 right-2 left-2 top-14 p-3 rounded-xl flex flex-col gap-3 max-h-[75%] overflow-y-auto" style={{ background: C.panel, border: `1px solid ${C.line}`, boxShadow: '0 16px 40px rgba(0,0,0,0.7)' }}>
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-bold">Project</span>
+            <button onClick={() => { setMenuOpen(false); setConfirmNew(false); }} aria-label="Close" className="w-9 h-9 rounded-md flex items-center justify-center" style={toolStyle}><X className="w-4 h-4" aria-hidden="true" /></button>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <button onClick={() => { exportWav(); setMenuOpen(false); }} disabled={!!busy} className="h-12 rounded-md text-xs font-bold flex flex-col items-center justify-center gap-0.5 disabled:opacity-40" style={toolStyle}><FileAudio className="w-4 h-4" aria-hidden="true" /> WAV</button>
+            <button onClick={() => { exportStems(); setMenuOpen(false); }} disabled={!!busy} className="h-12 rounded-md text-xs font-bold flex flex-col items-center justify-center gap-0.5 disabled:opacity-40" style={toolStyle}><Layers className="w-4 h-4" aria-hidden="true" /> Stems</button>
+            <button onClick={() => { exportMidi(); setMenuOpen(false); }} className="h-12 rounded-md text-xs font-bold flex flex-col items-center justify-center gap-0.5" style={toolStyle}><Download className="w-4 h-4" aria-hidden="true" /> MIDI</button>
+          </div>
+          <p className="text-[11px] text-[#8F82A8] -mt-1">{loopOn ? `Exports the loop region, bars ${region.start + 1} to ${region.start + region.len}.` : 'Exports the whole song.'}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {keySelect}
+            <div className="flex items-center gap-1">
+              <button onClick={() => setBpm(b => clamp(Math.round(b * 2), 60, 200))} className="h-11 px-3 rounded-md text-xs font-bold" style={toolStyle} aria-label="Double the tempo">Tempo ×2</button>
+              <button onClick={() => setBpm(b => clamp(Math.round(b / 2), 60, 200))} className="h-11 px-3 rounded-md text-xs font-bold" style={toolStyle} aria-label="Halve the tempo">÷2</button>
             </div>
           </div>
-
-          {/* ── Track view ── */}
-          <div className="flex-1 min-h-[160px]">
-            <TrackView bars={bars} ppb={ppb} tool={tool} bpm={bpm} beat={beat} tracks={tracks} kicks={kicks}
-              selectedId={selectedId} onSelect={selectTrack} setEvents={setEvents} updateBeat={updateBeat} updateTrack={updateTrack} removeTrack={removeTrack}
-              cursor={cursor} setCursor={b => { setCursor(b); if (engine.current) { stop(true); start(b); } }} loopOn={loopOn} region={region} setRegion={r => { setRegion(r); setLoopOn(true); }}
-              onDropFiles={addFiles} onDropLoop={(id, bar) => { const l = LOOPS.find(x => x.id === id); if (l) addLoop(l, bar); }} onAddAudio={f => addFiles(f)}
-              playheadRef={playheadRef} scrollRef={scrollRef} register={register} onHint={setHint}
-              clip={clip} onSelectClip={setClip} recording={recording}
-              chops={chopKit ? { track: chops, steps: chopSteps, name: chopKit.name } : null} updateChops={updateChops} />
+          <div className="flex flex-wrap items-center gap-3">{lengthZoom}</div>
+          <div className="flex items-center gap-2 text-xs text-[#A99DBF]">{loopToggle}<span>Loop region</span>{clickToggle}<span>Click</span></div>
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => { saveProject(); setMenuOpen(false); }} disabled={!!busy} className="h-12 rounded-md text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-40" style={toolStyle} title={saveTitle}><SaveIcon className="w-4 h-4" aria-hidden="true" /> Save project</button>
+            <button onClick={() => { openProject(); setMenuOpen(false); }} disabled={!!busy} className="h-12 rounded-md text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-40" style={toolStyle}><FolderOpen className="w-4 h-4" aria-hidden="true" /> Open project</button>
           </div>
-
-          {/* ── Dock: beat editor, sounds, mixer, clip ── */}
-          <div role="separator" aria-orientation="horizontal" aria-label="Resize the bottom panel" tabIndex={0} onPointerDown={dockDrag}
-            onKeyDown={e => { if (e.key === 'ArrowUp') setDockH(h => clamp(h + 20, 150, 620)); if (e.key === 'ArrowDown') setDockH(h => clamp(h - 20, 150, 620)); }}
-            className="h-2 shrink-0 cursor-ns-resize flex items-center justify-center" style={{ background: C.panel, borderTop: `1px solid ${C.line}` }}>
-            <span aria-hidden="true" className="w-10 h-0.5 rounded-full" style={{ background: C.line }} />
-          </div>
-          <div className="shrink-0 flex flex-col" style={{ height: dockH }}>
-            <div role="tablist" aria-label="Panels" className="flex items-center gap-1 px-2 h-9 shrink-0" style={{ background: C.panel, borderBottom: `1px solid ${C.lineSoft}` }}>
-              {tabs.map(([id, label, Icon]) => (
-                <button key={id} role="tab" aria-selected={dockTab === id} onClick={() => setDockTab(id)}
-                  className="h-7 px-3 rounded-md text-xs font-semibold flex items-center gap-1.5 max-w-[260px]"
-                  style={{ background: dockTab === id ? C.raisedHover : 'transparent', color: dockTab === id ? C.text : C.dim, border: `1px solid ${dockTab === id ? C.line : 'transparent'}` }}>
-                  <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" style={{ color: dockTab === id ? (id === 'chops' ? C.hot : C.lcd) : undefined }} />
-                  <span className="truncate">{label}{id === 'clip' && selTrack ? `: ${selTrack.name}` : ''}</span>
-                  {id === 'chops' && chopKit && <span className="text-[10px] font-mono text-[#8F82A8]">{chopKit.marks.length}</span>}
-                </button>
-              ))}
-            </div>
-            <div role="tabpanel" className="flex-1 min-h-0 overflow-auto" style={{ background: C.frame }} data-beat-grid={dockTab === 'beat' ? '' : undefined}>
-              {dockTab === 'beat' && (
-                <BeatEditor pattern={pattern} setPattern={fn => setPattern(fn)} checkpoint={checkpoint} setHint={setHint}
-                  selected={selectedLane} setSelected={setSelectedLane} step={playing ? step : -1} samples={samples}
-                  laneVol={laneVol} setLaneVol={setLaneVol} lanePan={lanePan} setLanePan={setLanePan} laneMute={laneMute} setLaneMute={setLaneMute} laneSolo={laneSolo} setLaneSolo={setLaneSolo}
-                  onAudition={audition} onLoadSound={loadLaneSound} onResetSound={resetLaneSound} onLoadPreset={loadPreset}
-                  controls={<>
-                    <div className="flex items-center gap-1.5">
-                      <Knob size={24} value={swing} min={50} max={75} reset={50} onChange={v => setSwing(Math.round(v))} label="Swing" format={v => `${Math.round(v)}%`} onHint={setHint} />
-                      <span className="text-[10px] text-[#A99DBF] leading-tight">Swing<span className="block text-white font-mono">{swing}%</span></span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Knob size={24} value={humanize} min={0} max={1} reset={0} onChange={setHumanize} label="Humanize" color={C.lcd} format={v => `${Math.round(v * 100)}%`} onHint={setHint} />
-                      <span className="text-[10px] text-[#A99DBF] leading-tight">Humanize<span className="block text-white font-mono">{Math.round(humanize * 100)}%</span></span>
-                    </div>
-                    <Toggle on={roll} onClick={() => setRoll(r => !r)} label="Kick roll at the end of every 2 bars" color={C.hot}>Roll</Toggle>
-                  </>} />
-              )}
-              {dockTab === 'chops' && (() => {
-                const src = chopKit ? tracks.find(t => t.id === chopKit.srcId) : undefined;
-                return (
-                  <ChopPanel kit={src ? chopKit : null} buffer={src?.buffer ?? null} srcBpm={src?.bpm ?? bpm}
-                    sources={tracks.map(t => ({ id: t.id, name: t.name, bpm: t.bpm, buffer: t.buffer }))}
-                    steps={chopSteps} setSteps={setChopSteps} checkpoint={checkpoint} step={playing && chopKit ? chopStep : -1}
-                    selected={chopSel} setSelected={setChopSel} padRec={padRec} setPadRec={setPadRec} playing={playing}
-                    registerPad={(i, el) => { padEls.current[i] = el; }} onPad={hitPad}
-                    onChop={(id, mode, count, win) => { const t = tracks.find(x => x.id === id); if (t) makeChops(t.id, t.buffer, t.bpm, t.name, mode, count, win); }}
-                    setKit={fn => setChopKit(k => (k ? fn(k) : k))} onDropFiles={chopFiles} onHint={setHint} />
-                );
-              })()}
-              {dockTab === 'sounds' && (
-                <SoundBrowser loops={LOOPS} patterns={MIDI_PATTERNS} previewId={previewId} bpm={bpm} playing={playing} busy={!!busy}
-                  onPreview={togglePreview} onAdd={l => addLoop(l)} onAddKit={addKit} onLoadPattern={loadMidiPattern} onImportMidi={importMidi} />
-              )}
-              {dockTab === 'mixer' && <Mixer strips={strips} master={master} setMaster={setMaster} register={register} onHint={setHint} />}
-              {dockTab === 'clip' && (
-                <ClipPanel track={selTrack} bpm={bpm} projectKey={projectKey} update={p => selTrack && updateTrack(selTrack.id, p)}
-                  onRemove={() => selTrack && removeTrack(selTrack.id)} onExportAcid={() => selTrack && exportAcid(selTrack)} onChop={() => selTrack && chopTrack(selTrack)} />
-              )}
-            </div>
-          </div>
-
-          {/* ── Status bar ── */}
-          <div className="px-3 h-8 shrink-0 flex items-center gap-3 text-[11px] text-[#A99DBF]" style={{ background: C.well, borderTop: `1px solid ${C.line}` }}>
-            <span role="status" className="flex-1 min-w-0 truncate">{status}</span>
-              <label className="flex items-center" title="Song length">
-                <select value={bars} onChange={e => setBars(Number(e.target.value))} className="h-6 px-1 rounded text-xs text-white" style={{ background: C.well, border: `1px solid ${C.line}` }} aria-label="Song length">
-                  {BAR_OPTIONS.map(b => <option key={b} value={b}>{b} bars</option>)}
-                </select>
-              </label>
-              <label className="flex items-center gap-1 text-[#A99DBF]" title="Zoom the timeline">
-                <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
-                <input type="range" min={20} max={200} value={ppb} onChange={e => setPpb(Number(e.target.value))} aria-label="Timeline zoom" className="w-14 accent-[#9D00FF]" />
-              </label>
+          {linkedFile && <p className="text-[11px] text-[#A99DBF] -mt-1">{saveTitle}.</p>}
+          <div className="relative">
+            <button onClick={() => setConfirmNew(v => !v)} aria-expanded={confirmNew} className={`${toolBtn} h-10`} style={toolStyle}><FilePlus2 className="w-3.5 h-3.5" aria-hidden="true" /> New project</button>
+            {newDialog}
           </div>
         </div>
+      </>}
+
+      <div className="flex-1 min-h-0 flex flex-col">
+        {view === 'song' ? <>
+          <div className="flex items-center gap-1.5 px-2 py-1.5 overflow-x-auto shrink-0" role="toolbar" aria-label="Edit tools" style={{ background: C.panel, borderBottom: `1px solid ${C.lineSoft}` }}>
+            {toolButton('select', 'Move', 'V', MousePointer2)}{toolButton('draw', 'Draw', 'D', Pencil)}{toolButton('erase', 'Erase', 'E', Eraser)}
+            <span aria-hidden="true" className="w-px h-6 mx-0.5 shrink-0" style={{ background: C.line }} />
+            {clipTools}
+            <span aria-hidden="true" className="w-px h-6 mx-0.5 shrink-0" style={{ background: C.line }} />
+            {loopToggle}{clickToggle}
+          </div>
+          <div className="flex-1 min-h-0">{trackView}</div>
+        </> : (
+          <div className="flex-1 min-h-0 overflow-auto overscroll-contain" data-beat-grid={view === 'beat' ? '' : undefined}>{panelBody(view)}</div>
+        )}
       </div>
+      <div role="status" className="px-3 py-1.5 text-[11px] leading-snug text-[#A99DBF] line-clamp-2 shrink-0" style={{ background: C.well, borderTop: `1px solid ${C.line}` }}>{status}</div>
+      <nav role="tablist" aria-label="Studio views" className="grid grid-cols-6 shrink-0" style={{ background: C.panel, borderTop: `1px solid ${C.line}` }}>
+        {views.map(([id, label, Icon]) => {
+          const on = view === id;
+          return (
+            <button key={id} role="tab" aria-selected={on} onClick={() => { setView(id); setHint(''); if (id !== 'song') setDockTab(id); }}
+              className="h-14 flex flex-col items-center justify-center gap-1 text-[10px] font-semibold relative" style={{ color: on ? C.text : C.faint }}>
+              {on && <span aria-hidden="true" className="absolute top-0 inset-x-3 h-0.5 rounded-b" style={{ background: id === 'chops' ? C.hot : C.lcd }} />}
+              <Icon className="w-[18px] h-[18px]" aria-hidden="true" style={{ color: on ? (id === 'chops' ? C.hot : C.lcd) : undefined }} />
+              {label}
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+
+  const fullFrame = (
+    <div className="overflow-x-auto rounded-xl" style={{ border: `1px solid ${C.line}`, boxShadow: '0 20px 60px rgba(0,0,0,0.5)' }}>
+      <div className="flex flex-col text-[#ECE6F7]" style={{ height: 'max(640px, calc(100dvh - 8.5rem))', background: C.frame }}>
+
+        {/* ── Toolbar and transport ── */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 shrink-0" style={{ background: C.panel, borderBottom: `1px solid ${C.line}` }}>
+          <div className="flex flex-col shrink-0 w-[104px]">
+            <h1 className="text-[11px] font-semibold text-[#A99DBF] leading-none whitespace-nowrap">Jersey Club Studio</h1>
+            <input value={name} onChange={e => setName(e.target.value.slice(0, 60))} aria-label="Project name"
+              className="mt-1 bg-transparent text-sm font-bold text-white truncate rounded px-1 -mx-1 hover:bg-[#1B1428] focus:bg-[#07050C]" />
+          </div>
+          <div className="flex items-center gap-1.5 relative">
+            <button onClick={() => setConfirmNew(v => !v)} aria-expanded={confirmNew} aria-label="New project" className={`${toolBtn} h-8`} style={toolStyle} title="Start a new project on this device"><FilePlus2 className="w-3.5 h-3.5" aria-hidden="true" /><span className="hidden 2xl:inline">New</span></button>
+            {newDialog}
+            <button onClick={saveProject} disabled={!!busy} aria-label="Save project" className={`${toolBtn} h-8`} style={linkedFile?.ok ? { ...toolStyle, borderColor: C.lcd } : toolStyle} title={saveTitle}><SaveIcon className="w-3.5 h-3.5" aria-hidden="true" /><span className="hidden 2xl:inline">Save</span></button>
+            <button onClick={openProject} disabled={!!busy} aria-label="Open project" className={`${toolBtn} h-8`} style={toolStyle} title={`Open a ${PROJECT_EXT} project file`}><FolderOpen className="w-3.5 h-3.5" aria-hidden="true" /><span className="hidden 2xl:inline">Open</span></button>
+            {undoRedo}
+          </div>
+          <div className="flex items-center gap-1" role="group" aria-label="Edit tools">
+            {toolButton('draw', 'Draw', 'D', Pencil)}{toolButton('select', 'Select and move', 'V', MousePointer2)}{toolButton('erase', 'Erase', 'E', Eraser)}
+            {clipTools}
+          </div>
+          <div className="flex items-center gap-1.5">{backBtn}{playBtn}{recBtn}{loopToggle}{clickToggle}</div>
+          <div className="flex items-stretch gap-1.5">{lcd}{tempoBox}{keySelect}</div>
+          <div className="ml-auto flex items-center gap-2">
+            <Meter id="master" register={register} className="hidden 2xl:block w-12 h-2.5" />
+            <button onClick={exportWav} disabled={!!busy} className={`${toolBtn} h-8`} style={toolStyle} title={loopOn ? 'Render the loop region to WAV' : 'Render the whole song to WAV'}><FileAudio className="w-3.5 h-3.5" aria-hidden="true" /> WAV</button>
+            <button onClick={exportStems} disabled={!!busy} aria-label="Export stems" className={`${toolBtn} h-8`} style={toolStyle} title={`Every track as its own WAV${loopOn ? ' (loop region)' : ''}, lined up for any DAW`}><Layers className="w-3.5 h-3.5" aria-hidden="true" /><span className="hidden 2xl:inline">Stems</span></button>
+            <button onClick={exportMidi} className={`${toolBtn} h-8`} style={toolStyle} title="The beat as MIDI with velocity and triplets"><Download className="w-3.5 h-3.5" aria-hidden="true" /> MIDI</button>
+          </div>
+        </div>
+
+        {/* ── Track view ── */}
+        <div className="flex-1 min-h-[160px]">{trackView}</div>
+
+        {/* ── Dock: beat editor, chops, sounds, mixer, clip ── */}
+        <div role="separator" aria-orientation="horizontal" aria-label="Resize the bottom panel" tabIndex={0} onPointerDown={dockDrag}
+          onKeyDown={e => { if (e.key === 'ArrowUp') setDockH(h => clamp(h + 20, 150, 620)); if (e.key === 'ArrowDown') setDockH(h => clamp(h - 20, 150, 620)); }}
+          className="h-2 shrink-0 cursor-ns-resize flex items-center justify-center touch-none" style={{ background: C.panel, borderTop: `1px solid ${C.line}` }}>
+          <span aria-hidden="true" className="w-10 h-0.5 rounded-full" style={{ background: C.line }} />
+        </div>
+        <div className="shrink-0 flex flex-col" style={{ height: dockH }}>
+          <div role="tablist" aria-label="Panels" className="flex items-center gap-1 px-2 h-9 shrink-0 overflow-x-auto" style={{ background: C.panel, borderBottom: `1px solid ${C.lineSoft}` }}>
+            {tabs.map(([id, label, Icon]) => (
+              <button key={id} role="tab" aria-selected={dockTab === id} onClick={() => setDockTab(id)}
+                className="h-7 px-3 rounded-md text-xs font-semibold flex items-center gap-1.5 max-w-[260px] shrink-0"
+                style={{ background: dockTab === id ? C.raisedHover : 'transparent', color: dockTab === id ? C.text : C.dim, border: `1px solid ${dockTab === id ? C.line : 'transparent'}` }}>
+                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" style={{ color: dockTab === id ? (id === 'chops' ? C.hot : C.lcd) : undefined }} />
+                <span className="truncate">{label}{id === 'clip' && selTrack ? `: ${selTrack.name}` : ''}</span>
+                {id === 'chops' && chopKit && <span className="text-[10px] font-mono text-[#8F82A8]">{chopKit.marks.length}</span>}
+              </button>
+            ))}
+          </div>
+          <div role="tabpanel" className="flex-1 min-h-0 overflow-auto" style={{ background: C.frame }} data-beat-grid={dockTab === 'beat' ? '' : undefined}>
+            {panelBody(dockTab)}
+          </div>
+        </div>
+
+        {/* ── Status bar ── */}
+        <div className="px-3 h-8 shrink-0 flex items-center gap-3 text-[11px] text-[#A99DBF]" style={{ background: C.well, borderTop: `1px solid ${C.line}` }}>
+          <span role="status" className="flex-1 min-w-0 truncate">{status}</span>
+          {lengthZoom}
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div ref={wrapRef} className="w-full max-w-[1600px] mx-auto pb-10 flex flex-col gap-5">
+      <input ref={openInput} type="file" accept={`${PROJECT_EXT},application/zip,application/octet-stream`} className="sr-only" tabIndex={-1} aria-hidden="true" data-project-open=""
+        onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) loadProjectFile(f, null); }} />
+      {compact ? compactFrame : fullFrame}
 
       <section className="px-1 grid gap-5 md:grid-cols-3 text-sm text-[#C9BFDB] leading-relaxed">
         <div>
@@ -1063,7 +1359,7 @@ export function Studio() {
         </div>
         <div>
           <h2 className="text-base font-black text-white mb-1">Your project stays on this device</h2>
-          <p>The song saves in this browser as you work, your own audio and recorded takes included. Another device starts fresh, and New starts over. <Link to="/jersey-club-kick-pattern" className="font-semibold text-[#C77DFF] hover:text-white">How the Jersey club kick works</Link></p>
+          <p>The song saves in this browser as you work, your own audio and recorded takes included. Save project puts it all in one file you can open on any device. <Link to="/jersey-club-kick-pattern" className="font-semibold text-[#C77DFF] hover:text-white">How the Jersey club kick works</Link></p>
         </div>
       </section>
 

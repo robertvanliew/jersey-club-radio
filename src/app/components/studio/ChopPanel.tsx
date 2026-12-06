@@ -7,6 +7,7 @@ import {
   PADS, PAD_KEYS, PAD_COLORS, CHOP_STEPS, sliceOf, windowPeaks, defaultWindow, newPad, starterChops, emptyChops,
   type ChopKit, type ChopStep, type ChopMode, type Pad,
 } from '../../lib/chops';
+import { NOTE_NAMES, camelot, keyLabel } from '../../lib/key';
 
 const MODES: [ChopMode, string][] = [['transients', 'By word'], ['1/8', 'Every 8th'], ['1/4', 'Every beat'], ['1/16', 'Every 16th']];
 const WINDOWS = [1, 2, 4, 8];
@@ -32,6 +33,8 @@ export function ChopPanel(p: {
   registerPad: (i: number, el: HTMLElement | null) => void; onPad: (i: number) => void;
   onChop: (srcId: string, mode: ChopMode, count: number, win: { from: number; to: number }) => void;
   setKit: (fn: (k: ChopKit) => ChopKit) => void; onDropFiles: (files: File[]) => void; onHint: (t: string) => void;
+  /** Phones: pads on top, everything stacked, the pattern in two rows */
+  compact?: boolean;
 }) {
   const { kit, buffer, steps } = p;
   const [srcId, setSrcId] = useState(kit?.srcId ?? p.sources[0]?.id ?? '');
@@ -39,6 +42,7 @@ export function ChopPanel(p: {
   const [count, setCount] = useState(16);
   const [winBars, setWinBars] = useState(4);
   const [drop, setDrop] = useState(false);
+  const [stutter, setStutter] = useState(false); // touch: taps on a filled step cycle its stutter
   const src = p.sources.find(s => s.id === srcId) ?? null;
   const shown = kit && buffer ? { buf: buffer, bpm: p.srcBpm } : src ? { buf: src.buffer, bpm: src.bpm } : null;
   const data = useMemo(() => shown?.buf.getChannelData(0) ?? null, [shown?.buf]);
@@ -108,7 +112,7 @@ export function ChopPanel(p: {
   const cellDown = (i: number, e: React.PointerEvent) => {
     if (!kit) return;
     e.preventDefault(); p.checkpoint();
-    if (e.button === 2) {
+    if (e.button === 2 || (stutter && steps[i])) {
       p.setSteps(s => { const x = s[i]; if (!x) return s; const n = [...s]; n[i] = { ...x, rat: (x.rat % 4) + 1 as 1 | 2 | 3 | 4 }; return n; });
       return;
     }
@@ -120,7 +124,7 @@ export function ChopPanel(p: {
     return (
       <button key={i} type="button" onPointerDown={e => { e.preventDefault(); (e.currentTarget.parentElement as HTMLElement)?.focus(); if (live) { p.onPad(i); p.setSelected(i); } else p.onHint(kit ? 'This pad is empty. Double-click in the slice view to add a slice point.' : 'Chop a sample first.'); }}
         aria-label={`Pad ${i + 1}${live ? '' : ', empty'} (key ${PAD_KEYS[i].toUpperCase()})`} aria-pressed={on}
-        className="relative aspect-square rounded-md overflow-hidden text-left select-none"
+        className={`relative ${p.compact ? 'aspect-[4/3]' : 'aspect-square'} rounded-md overflow-hidden text-left select-none`}
         style={{
           background: live ? `linear-gradient(180deg, ${col}2E, ${col}12)` : C.well,
           border: `1px solid ${on ? '#fff' : live ? `${col}88` : C.lineSoft}`,
@@ -153,14 +157,14 @@ export function ChopPanel(p: {
   };
 
   return (
-    <div data-chops="" tabIndex={0} onKeyDown={onKey} className="h-full p-3 grid gap-4 outline-none focus-visible:ring-1 focus-visible:ring-[#3EE6B0]/40"
-      style={{ gridTemplateColumns: '248px minmax(0, 1fr) 184px' }}
+    <div data-chops="" tabIndex={0} onKeyDown={onKey} className={`${p.compact ? 'p-3 flex flex-col gap-3' : 'h-full p-3 grid gap-4'} outline-none focus-visible:ring-1 focus-visible:ring-[#3EE6B0]/40`}
+      style={p.compact ? undefined : { gridTemplateColumns: '248px minmax(0, 1fr) 184px' }}
       onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDrop(true); } }}
       onDragLeave={e => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setDrop(false); }}
       onDrop={e => { e.preventDefault(); setDrop(false); const f = Array.from(e.dataTransfer.files); if (f.length) p.onDropFiles(f); }}>
 
       {/* Pads */}
-      <div className="grid grid-cols-4 gap-1.5 content-start outline-none" tabIndex={-1} aria-label="Chop pads">
+      <div className={`grid grid-cols-4 ${p.compact ? 'gap-2 touch-manipulation' : 'gap-1.5'} content-start outline-none`} tabIndex={-1} aria-label="Chop pads">
         {Array.from({ length: PADS }, (_, i) => pad(i))}
       </div>
 
@@ -194,12 +198,12 @@ export function ChopPanel(p: {
 
         {shown ? <>
           {/* Overview: the whole file, the window to chop */}
-          <div ref={ovRef} onPointerDown={ovDown} className="relative h-7 rounded cursor-pointer overflow-hidden" style={{ background: C.well, border: `1px solid ${C.lineSoft}` }} title="The whole sample. Click or drag to move the window you chop from.">
+          <div ref={ovRef} onPointerDown={ovDown} className="relative h-7 rounded cursor-pointer overflow-hidden touch-none" style={{ background: C.well, border: `1px solid ${C.lineSoft}` }} title="The whole sample. Click or drag to move the window you chop from.">
             <Peaks peaks={overview} color="#5A4F70" />
             {win && <div aria-hidden="true" className="absolute top-0 bottom-0 rounded-sm" style={{ left: `${(win.from / shown.buf.duration) * 100}%`, width: `${((win.to - win.from) / shown.buf.duration) * 100}%`, background: 'rgba(62,230,176,0.16)', border: `1px solid ${C.lcd}` }} />}
           </div>
           {/* Zoomed window with slice points */}
-          <div ref={detRef} onPointerDown={detDown} onDoubleClick={addMark} className="relative h-[66px] rounded overflow-hidden cursor-pointer"
+          <div ref={detRef} onPointerDown={detDown} onDoubleClick={addMark} className="relative h-[66px] rounded overflow-hidden cursor-pointer touch-none"
             style={{ background: C.well, border: `1px solid ${C.line}` }} title="Click a slice to hear it. Drag a slice point to move it, double-click to add one, double-click a point to remove it.">
             {kit && win && kit.marks.map((m, i) => {
               const a = (m - win.from) / (win.to - win.from), b = ((kit.marks[i + 1] ?? kit.end) - win.from) / (win.to - win.from);
@@ -227,7 +231,7 @@ export function ChopPanel(p: {
 
         {/* The chop pattern: two bars of 16ths */}
         <div className="flex items-stretch gap-2">
-          <div className="flex-1 grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${CHOP_STEPS}, minmax(0, 1fr))` }} role="group" aria-label="Chop pattern, two bars">
+          <div className={`flex-1 grid ${p.compact ? 'gap-y-2 gap-x-[3px]' : 'gap-[3px]'}`} style={{ gridTemplateColumns: `repeat(${p.compact ? 16 : CHOP_STEPS}, minmax(0, 1fr))` }} role="group" aria-label="Chop pattern, two bars">
             {steps.map((s, i) => {
               const col = s ? PAD_COLORS[s.pad] : null;
               return (
@@ -237,7 +241,7 @@ export function ChopPanel(p: {
                   style={{
                     background: col ? `${col}CC` : i % 4 === 0 ? C.raised : C.well,
                     border: `1px solid ${p.step === i ? '#fff' : col ?? C.lineSoft}`,
-                    marginLeft: i % 4 === 0 && i ? 3 : 0, opacity: kit ? 1 : 0.5,
+                    marginLeft: i % 4 === 0 && i % (p.compact ? 16 : CHOP_STEPS) ? 3 : 0, opacity: kit ? 1 : 0.5,
                   }}>
                   {s && <span className="absolute inset-x-0 top-0.5 text-[9px] font-bold font-mono text-center" style={{ color: '#07050C' }}>{s.pad + 1}</span>}
                   {s && s.rat > 1 && <span aria-hidden="true" className="absolute inset-x-0.5 bottom-0.5 h-1.5 flex gap-px">{Array.from({ length: s.rat }, (_, k) => <span key={k} className="flex-1 rounded-[1px]" style={{ background: '#07050C99' }} />)}</span>}
@@ -247,7 +251,7 @@ export function ChopPanel(p: {
             })}
           </div>
         </div>
-        <p className="text-[11px] text-[#8F82A8]">Click a step to place the selected pad, click again to clear. Right-click a step to stutter it 2, 3 or 4 times. Click the panel, then play pads with 1–4, Q–R, A–F, Z–V.</p>
+        <p className="text-[11px] text-[#8F82A8]">{p.compact ? 'Tap a step to place the selected pad, tap again to clear. Use Stutter to repeat a step 2, 3 or 4 times.' : 'Click a step to place the selected pad, click again to clear. Right-click a step to stutter it 2, 3 or 4 times. Click the panel, then play pads with 1–4, Q–R, A–F, Z–V.'}</p>
       </div>
 
       {/* Selected pad */}
@@ -268,11 +272,26 @@ export function ChopPanel(p: {
           <Knob size={26} value={sel.gain} min={0} max={1.5} reset={1} onChange={v => kit && setPad({ gain: v })} label={`Pad ${p.selected + 1} level`} color={PAD_COLORS[p.selected]} format={v => `${Math.round(v * 100)}%`} onHint={p.onHint} />
           <Toggle on={sel.rev} onClick={() => kit && setPad({ rev: !sel.rev })} label="Play this pad backwards" title="Reverse: plays the slice backwards"><FlipHorizontal2 className="w-3 h-3" aria-hidden="true" />Rev</Toggle>
         </div>
+        {kit && <div className="flex flex-wrap items-center gap-1.5">
+          <label className="text-[11px] text-[#A99DBF] flex items-center gap-1.5">Key
+            <select value={kit.root == null ? '' : kit.minor == null ? `${kit.root}` : `${kit.root}:${kit.minor ? 'm' : 'M'}`} aria-label="Chop key"
+              title="Found on the whole sample before slicing. Every pad inherits it."
+              onChange={e => { const [r, m] = e.target.value.split(':'); p.setKit(k => ({ ...k, root: r === '' ? null : Number(r), minor: m == null ? null : m === 'm', keyFrom: 'manual' })); }}
+              className={`${field} max-w-[120px]`} style={fieldStyle}>
+              <option value="">Unknown</option>
+              {kit.root != null && kit.minor == null && <option value={`${kit.root}`}>{NOTE_NAMES[kit.root]}</option>}
+              {NOTE_NAMES.flatMap((n, i) => [false, true].map(minor => <option key={`${n}${minor}`} value={`${i}:${minor ? 'm' : 'M'}`}>{keyLabel({ root: i, minor }, false)}</option>))}
+            </select>
+          </label>
+          {kit.root != null && kit.minor != null && <span className="font-mono text-xs font-bold" style={{ color: C.lcd }}>{camelot(kit.root, kit.minor)}</span>}
+          <Toggle on={kit.followKey !== false} onClick={() => p.setKit(k => ({ ...k, followKey: k.followKey === false }))} label="Pads follow the project key" title="Transpose every pad to the project key (needs a key here and a project key)">Follow key</Toggle>
+        </div>}
         <div className="flex flex-wrap items-center gap-1.5">
           {kit && <Toggle on={kit.mono} onClick={() => p.setKit(k => ({ ...k, mono: !k.mono }))} label="One chop at a time" title="Each chop cuts off the last one, like a classic sampler">Choke</Toggle>}
           <Toggle on={p.padRec} onClick={() => p.setPadRec(!p.padRec)} label="Record pads into the pattern while playing" color="#FF3355" title="While the song plays, pads you hit are written into the pattern, snapped to the nearest 16th">
             <Circle className="w-2.5 h-2.5" aria-hidden="true" fill={p.padRec ? 'currentColor' : 'none'} />Rec pads
           </Toggle>
+          <Toggle on={stutter} onClick={() => setStutter(x => !x)} label="Stutter: tapping a filled step repeats it 2, 3 or 4 times" color={C.amber} title="While on, tapping a filled step cycles its stutter (same as right-click)">Stutter</Toggle>
         </div>
         <div className="mt-auto flex flex-col gap-1.5">
           <button disabled={!kit} onClick={() => { p.checkpoint(); p.setSteps(() => starterChops(kit?.marks.length ?? PADS)); p.onHint('Starter Jersey chop pattern loaded.'); }} className={`${toolBtn} h-7 justify-center`} style={toolStyle}><Wand2 className="w-3.5 h-3.5" aria-hidden="true" /> Starter pattern</button>

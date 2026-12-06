@@ -7,7 +7,7 @@
     "build": "vite build && node scripts/prerender-charts.mjs",
     "dev": "vite",
     "test": "vitest run",
-    "test:e2e": "node tests/e2e/eq-mix.mjs"
+    "test:e2e": "node tests/e2e/eq-mix.mjs && node tests/e2e/studio-key.mjs && node tests/e2e/studio-project.mjs"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",
