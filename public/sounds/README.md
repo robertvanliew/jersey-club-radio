@@ -1,7 +1,9 @@
 # Sounds
 
 Drum and vocal samples for the Studio (/studio). Each kit is a folder;
-the site loads files by these exact names.
+the site loads files by these exact names. The kit lanes that have a file are listed in
+KIT_LANES in src/app/lib/studio.ts; add a lane there when you add its file (src/app/lib/kit.test.ts
+fails if a listed file is missing).
 
 ```
 public/sounds/
@@ -10,14 +12,14 @@ public/sounds/
   jersey-club-midi/     drum patterns: jcr-<name>-<bpm>bpm-<drum>.mid, one file per drum
                         (listed in MIDI_PATTERNS in src/app/lib/studio.ts)
   LICENSE.txt           the terms for everything above
-  jersey-kit-1/
+  jersey-kit-1/         one-shots for the beat editor's lanes (Skyway, by Borivers)
     kick.wav
     clap.wav
+    snare.wav
     hat.wav
-    openhat.wav       (optional)
-    squeak.wav        the bed squeak
-    snare.wav         (optional)
-    vox.wav           (optional vocal chop for the Vox lane)
+    openhat.wav
+    squeak.wav        not added yet: the Squeak lane uses the built-in sound
+    vox.wav           not added yet: the Vox lane is empty until you load a sound
     LICENSE.txt       where the sounds came from and what the licence allows
 ```
 

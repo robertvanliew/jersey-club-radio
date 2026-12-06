@@ -209,13 +209,17 @@ export const hasBuiltIn = (lane: Lane) => !!SYNTH[lane];
 
 /** Where the site's own kit lives; each lane is <lane>.wav (see public/sounds/README.md) */
 export const KIT_URL = '/sounds/jersey-kit-1';
+/** The lanes the kit has a file for. Add a lane here when its file is added to public/ (a test
+ *  checks every one exists). Lanes not listed keep the built-in sound and aren't requested. */
+export const KIT_LANES: readonly Lane[] = ['kick', 'clap', 'snare', 'hat', 'openhat'];
+export const kitFile = (lane: Lane) => `${KIT_URL}/${lane}.wav`;
 
-/** Load the site kit. Missing files are skipped, so lanes fall back to the built-in sound. */
+/** Load the site kit. A file that fails to load is skipped, so its lane falls back to the built-in sound. */
 export async function loadKit(ctx: BaseAudioContext): Promise<Partial<Record<Lane, AudioBuffer>>> {
   const kit: Partial<Record<Lane, AudioBuffer>> = {};
-  await Promise.all(LANES.map(async lane => {
+  await Promise.all(KIT_LANES.map(async lane => {
     try {
-      const r = await fetch(`${KIT_URL}/${lane}.wav`);
+      const r = await fetch(kitFile(lane));
       if (!r.ok || (r.headers.get('content-type') ?? '').includes('text/html')) return;
       kit[lane] = await ctx.decodeAudioData(await r.arrayBuffer());
     } catch { /* not in the kit: use the built-in sound */ }
