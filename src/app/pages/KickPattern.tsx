@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { Play, Square, Download, FileAudio } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { KICK_PAGE } from '../../data/seo/kickPattern.mjs';
@@ -30,6 +30,7 @@ export function KickPattern() {
   const [bpm, setBpm] = useState(140);
   const [playing, setPlaying] = useState(false);
   const [cursor, setCursor] = useState(-1);
+  const navigate = useNavigate();
 
   // Live values for the scheduler (edits apply on the next loop without restarting)
   const live = useRef({ grid, roll, bpm });
@@ -91,7 +92,7 @@ export function KickPattern() {
     <article className="max-w-4xl mx-auto w-full pb-10 flex flex-col gap-5">
       <header className="p-5 md:p-7" style={CARD_STYLE}>
         <h1 className="text-2xl md:text-4xl font-black text-white leading-tight">{p.heading}</h1>
-        <p className="text-xs text-[#7B6F90] mt-2">By <a href="https://robertvanliew.com" target="_blank" rel="author noopener" className="text-[#C080FF] hover:text-white">Robert Van Liew</a> · Last updated {fmtDate(p.updated)}</p>
+        <p className="text-xs text-[#8F82A8] mt-2">By <a href="https://robertvanliew.com" target="_blank" rel="author noopener" className="text-[#C080FF] hover:text-white">Robert Van Liew</a> · Last updated {fmtDate(p.updated)}</p>
         <p className="text-sm md:text-base text-[#D9D0E8] leading-relaxed mt-4">{p.answer}</p>
       </header>
 
@@ -140,7 +141,7 @@ export function KickPattern() {
                 </div>
               </div>
             ))}
-            <div className="flex gap-2 text-[10px] text-[#7B6F90]"><span className="w-14 shrink-0" /><span className="flex-1">Bar 1</span><span className="flex-1 pl-2">Bar 2</span></div>
+            <div className="flex gap-2 text-[10px] text-[#8F82A8]"><span className="w-14 shrink-0" /><span className="flex-1">Bar 1</span><span className="flex-1 pl-2">Bar 2</span></div>
           </div>
         </div>
 
@@ -151,8 +152,11 @@ export function KickPattern() {
           <button onClick={downloadWav} className="h-10 px-4 rounded-lg text-sm font-bold text-[#C77DFF] flex items-center gap-2" style={{ border: '1px solid rgba(157,0,255,0.35)' }}>
             <FileAudio className="w-4 h-4" /> Download WAV loop
           </button>
+          <button onClick={() => { stop(); navigate('/studio', { state: { grid, roll, bpm } }); }} className="h-10 px-4 rounded-lg text-sm font-bold text-[#3EE6B0] flex items-center gap-2" style={{ border: '1px solid rgba(62,230,176,0.4)' }}>
+            Open in Studio: velocity, your sounds, vocals
+          </button>
         </div>
-        <p className="text-xs text-[#7B6F90] mt-2">MIDI uses General MIDI drum notes: kick C1 (36), clap D#1 (39), hat F#1 (42), squeak C4 (60). The sounds are synthesized here and free to use.</p>
+        <p className="text-xs text-[#8F82A8] mt-2">MIDI uses General MIDI drum notes: kick C1 (36), clap D#1 (39), hat F#1 (42), squeak C4 (60). The sounds are synthesized here and free to use.</p>
       </section>
 
       <section className="p-5 md:p-7 flex flex-col gap-6" style={CARD_STYLE}>
@@ -170,7 +174,7 @@ export function KickPattern() {
       </section>
 
       <footer className="p-5 md:p-6 text-sm" style={CARD_STYLE}>
-        <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-[#7B6F90] mb-2">Sources</h2>
+        <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-[#8F82A8] mb-2">Sources</h2>
         <ul className="flex flex-col gap-1">{p.sources.map(s => <li key={s.url}><a href={s.url} target="_blank" rel="noopener" className="text-[#C77DFF] hover:text-white">{s.name}</a></li>)}</ul>
         <div className="flex flex-wrap gap-x-5 gap-y-2 mt-5 pt-4" style={{ borderTop: '1px solid rgba(157,0,255,0.15)' }}>
           {p.related.map(([to, label]) => <Link key={to} to={to} className="font-semibold text-[#C77DFF] hover:text-white">{label} →</Link>)}

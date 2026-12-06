@@ -1,3 +1,5 @@
 node_modules
 
 .env
+# Raw source sounds; the site copies live in public/sounds
+/Jersey Club Sounds/

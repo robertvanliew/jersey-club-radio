@@ -11,8 +11,8 @@ import { CARD_STYLE } from './RisingNow';
 const BASE = `https://${projectId}.supabase.co/functions/v1/make-server-715f71b9`;
 const HEADERS = { Authorization: `Bearer ${publicAnonKey}`, 'Content-Type': 'application/json' };
 
-export const INPUT = 'w-full h-10 px-3 rounded-lg text-sm text-white placeholder-[#5B4F70] outline-none focus:ring-2 focus:ring-[#9D00FF]';
-export const INPUT_STYLE: React.CSSProperties = { background: '#06000F', border: '1px solid rgba(157,0,255,0.25)' };
+export const INPUT = 'w-full h-10 px-3 rounded-lg text-sm text-white placeholder-[#8F82A8] outline-none focus:ring-2 focus:ring-[#9D00FF]';
+export const INPUT_STYLE: React.CSSProperties = { background: '#06000F', border: '1px solid #76649A' };
 export const BTN = 'h-10 px-5 rounded-lg text-sm font-bold text-white flex items-center justify-center gap-2 disabled:opacity-60';
 export const BTN_STYLE: React.CSSProperties = { background: 'linear-gradient(135deg, #9D00FF, #FF0080)' };
 
@@ -54,7 +54,7 @@ function StatsBand() {
   ].filter(Boolean) as { icon: typeof Radio; value: string; label: string }[];
   return (
     <section aria-label="Jersey Club Radio by the numbers" className="p-4 md:p-5" style={CARD_STYLE}>
-      <p className="text-[10px] font-black tracking-[0.2em] uppercase text-[#7B6F90] mb-3">Jersey Club Radio by the numbers</p>
+      <p className="text-[10px] font-black tracking-[0.2em] uppercase text-[#8F82A8] mb-3">Jersey Club Radio by the numbers</p>
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {stats.map(s => (
           <div key={s.label} className="flex items-start gap-2.5 min-w-0">
@@ -70,7 +70,7 @@ function StatsBand() {
   );
 }
 
-function SubmitTrackCard() {
+export function SubmitTrackCard() {
   const [f, setF] = useState({ name: '', email: '', soundcloudUrl: '', note: '', website: '' });
   const [state, setState] = useState<{ status: 'idle' | 'sending' | 'done' | 'error'; id?: string; error?: string }>({ status: 'idle' });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
@@ -110,7 +110,7 @@ function SubmitTrackCard() {
             </button>
             {state.status === 'error' && <p className="text-xs text-[#FF4D6D]" role="alert">{state.error}</p>}
           </div>
-          <p className="sm:col-span-2 text-[10px] text-[#5B4F70]">By submitting you agree to our <Link to="/privacy" className="underline">Privacy Policy</Link>. We only use your email to reply about this track.</p>
+          <p className="sm:col-span-2 text-[11px] text-[#9B8FB0]">By submitting you agree to our <Link to="/privacy" className="underline">Privacy Policy</Link>. We only use your email to reply about this track.</p>
         </form>
       )}
     </section>
@@ -146,7 +146,7 @@ function ChartSignupCard() {
             {state.status === 'sending' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />} Get the chart
           </button>
           {state.status === 'error' && <p className="text-xs text-[#FF4D6D]" role="alert">{state.error}</p>}
-          <p className="text-[10px] text-[#5B4F70]">No spam. Unsubscribe anytime. <Link to="/privacy" className="underline">Privacy</Link></p>
+          <p className="text-[11px] text-[#9B8FB0]">No spam. Unsubscribe anytime. <Link to="/privacy" className="underline">Privacy</Link></p>
         </form>
       )}
     </section>

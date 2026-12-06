@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
-import { Radio, Zap, Search, ListMusic, RefreshCw, Gamepad2, MessageCircle, Film, ShoppingBag, Disc3, FileText, DollarSign, RotateCcw, Lock as LockIcon, Info, Users, Flame, Newspaper } from 'lucide-react';
+import { Radio, Zap, Search, ListMusic, RefreshCw, Gamepad2, MessageCircle, Film, ShoppingBag, Disc3, FileText, DollarSign, RotateCcw, Lock as LockIcon, Info, Users, Flame, Newspaper, SlidersHorizontal } from 'lucide-react';
 import { EMAILS } from '../config/contact';
 import { ROUTE_SEO } from '../../data/seo/routes.mjs';
 import { setHead } from '../lib/head';
@@ -26,6 +26,7 @@ const NAV = [
   { path: '/chat', icon: MessageCircle, label: 'Chat' },
   { path: '/artists', icon: Users, label: 'Artists' },
   { path: '/dance-videos', icon: Film, label: 'Dance Videos' },
+  { path: '/studio', icon: SlidersHorizontal, label: 'Studio' },
   { path: '/merch', icon: ShoppingBag, label: 'Merch' },
   { path: '/games', icon: Gamepad2, label: 'Game Hub' },
   { path: '/about', icon: Info, label: 'About' },
@@ -48,22 +49,25 @@ export function Layout({ children }: LayoutProps) {
   // crawlers (which never click) always index each page's own title. Chart, news and
   // producer pages manage their own head tags.
   const hasInteracted = typeof navigator !== 'undefined' && !!(navigator as any).userActivation?.hasBeenActive;
-  useTrackSEO(currentTrack, hasInteracted && isPlaying && !/^\/(hot|producers|news|listen|what-is-jersey-club|jersey-club-vs|jersey-club-bpm|jersey-club-dances|best-jersey-club-songs|jersey-club-kick-pattern|jersey-club-bed-squeak|free-jersey-club-drum-kits|artists\/)/.test(pathname));
+  useTrackSEO(currentTrack, hasInteracted && isPlaying && !/^\/(hot|producers|news|listen|what-is-jersey-club|jersey-club-vs|jersey-club-bpm|jersey-club-dances|best-jersey-club-songs|jersey-club-kick-pattern|jersey-club-bed-squeak|free-jersey-club-drum-kits|studio|artists\/)/.test(pathname));
   const { showFlashSale, dismissFlashSale } = useSuperFan();
   const crateCtx = useCrateSafe();
   const is24k = crateCtx?.is24k ?? false;
   const crateCount = crateCtx?.crateCount ?? 0;
   const [termsOpen, setTermsOpen] = useState(false);
 
-  // Auto-open Terms & Pricing once per visitor (remembered in this browser)
+  // Auto-open Terms & Pricing once per visitor (remembered in this browser), on the station
+  // itself only: visitors who land on a guide, chart or story from search see that page first
+  // (a full-screen panel on arrival is an intrusive interstitial to Google)
   useEffect(() => {
+    if (pathname !== '/') return;
     let seen = false;
     try { seen = !!localStorage.getItem('jcr-terms-seen'); } catch { }
     if (!seen) {
       const timer = setTimeout(() => setTermsOpen(true), 900);
       return () => clearTimeout(timer);
     }
-  }, []);
+  }, [pathname]);
 
   const handleTermsClose = () => {
     setTermsOpen(false);
@@ -113,7 +117,7 @@ export function Layout({ children }: LayoutProps) {
           <div className="mx-4 mt-4 mb-2 rounded-xl px-3 py-2 flex items-center gap-2" style={{ background: '#0F0022' }}>
             <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse flex-shrink-0" />
             <span className="text-xs font-bold text-white tracking-widest">LIVE 24/7</span>
-            <span className="ml-auto text-[10px] text-[#7B6F90]">{tracks.length} tracks</span>
+            <span className="ml-auto text-[10px] text-[#8F82A8]">{tracks.length} tracks</span>
           </div>
           {isFetchingMore && (
             <div className="mx-4 mb-2 rounded-xl px-3 py-1.5 flex items-center gap-2 border border-[#9D00FF]/20" style={{ background: '#0a0018' }}>
@@ -131,7 +135,7 @@ export function Layout({ children }: LayoutProps) {
                 <Link
                   key={path}
                   to={path}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-[11px] font-black tracking-[0.15em] uppercase transition-all duration-200 ${active
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-[11px] font-black tracking-[0.15em] uppercase transition duration-200 ${active
                     ? 'text-white shadow-[0_0_12px_rgba(157,0,255,0.3)]'
                     : 'text-[#8B7AA8] hover:text-white hover:bg-[#0F0022]'
                     }`}
@@ -165,7 +169,7 @@ export function Layout({ children }: LayoutProps) {
             <button
               onClick={refreshTracks}
               disabled={isRefreshing}
-              className="w-full flex items-center gap-2 justify-center px-3 py-2 rounded-xl text-xs font-semibold text-[#7B6F90] hover:text-white hover:bg-[#0F0022] transition-all disabled:opacity-50"
+              className="w-full flex items-center gap-2 justify-center px-3 py-2 rounded-xl text-xs font-semibold text-[#8F82A8] hover:text-white hover:bg-[#0F0022] transition disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-[#9D00FF]' : ''}`} />
               {isRefreshing ? 'Refreshing...' : 'Refresh Tracks'}
@@ -207,46 +211,46 @@ export function Layout({ children }: LayoutProps) {
                 {/* Social icon row */}
                 <div className="flex-shrink-0 flex items-center gap-3">
                   {/* Instagram */}
-                  <a href="https://instagram.com/jerseyclubradio" target="_blank" rel="noopener noreferrer"
-                    className="w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-110"
+                  <a href="https://instagram.com/jerseyclubradio" aria-label="Jersey Club Radio on Instagram" target="_blank" rel="noopener noreferrer"
+                    className="w-8 h-8 rounded-full flex items-center justify-center transition duration-200 hover:scale-110"
                     style={{ background: 'rgba(255,255,255,0.06)' }}
                     onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(157,0,255,0.25)'; (e.currentTarget as HTMLElement).style.boxShadow = '0 0 12px rgba(157,0,255,0.5)'; }}
                     onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.06)'; (e.currentTarget as HTMLElement).style.boxShadow = 'none'; }}
                   >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C084FC" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C084FC" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <rect x="2" y="2" width="20" height="20" rx="5" ry="5" /><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" /><line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
                     </svg>
                   </a>
                   {/* TikTok */}
-                  <a href="https://tiktok.com/@jerseyclubradio" target="_blank" rel="noopener noreferrer"
-                    className="w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-110"
+                  <a href="https://tiktok.com/@jerseyclubradio" aria-label="Jersey Club Radio on TikTok" target="_blank" rel="noopener noreferrer"
+                    className="w-8 h-8 rounded-full flex items-center justify-center transition duration-200 hover:scale-110"
                     style={{ background: 'rgba(255,255,255,0.06)' }}
                     onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(157,0,255,0.25)'; (e.currentTarget as HTMLElement).style.boxShadow = '0 0 12px rgba(157,0,255,0.5)'; }}
                     onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.06)'; (e.currentTarget as HTMLElement).style.boxShadow = 'none'; }}
                   >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="#C084FC">
+                    <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="#C084FC">
                       <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.76a4.85 4.85 0 0 1-1.01-.07z" />
                     </svg>
                   </a>
                   {/* YouTube */}
-                  <a href="https://youtube.com/@jerseyclubradio" target="_blank" rel="noopener noreferrer"
-                    className="w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-110"
+                  <a href="https://youtube.com/@jerseyclubradio" aria-label="Jersey Club Radio on YouTube" target="_blank" rel="noopener noreferrer"
+                    className="w-8 h-8 rounded-full flex items-center justify-center transition duration-200 hover:scale-110"
                     style={{ background: 'rgba(255,255,255,0.06)' }}
                     onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(157,0,255,0.25)'; (e.currentTarget as HTMLElement).style.boxShadow = '0 0 12px rgba(157,0,255,0.5)'; }}
                     onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.06)'; (e.currentTarget as HTMLElement).style.boxShadow = 'none'; }}
                   >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="#C084FC">
+                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#C084FC">
                       <path d="M22.54 6.42a2.78 2.78 0 0 0-1.95-1.96C18.88 4 12 4 12 4s-6.88 0-8.59.46a2.78 2.78 0 0 0-1.95 1.96A29 29 0 0 0 1 12a29 29 0 0 0 .46 5.58A2.78 2.78 0 0 0 3.41 19.54C5.12 20 12 20 12 20s6.88 0 8.59-.46a2.78 2.78 0 0 0 1.95-1.96A29 29 0 0 0 23 12a29 29 0 0 0-.46-5.58zM9.75 15.02V8.98L15.5 12l-5.75 3.02z" />
                     </svg>
                   </a>
                   {/* X / Twitter */}
-                  <a href="https://twitter.com/jerseyclubradio" target="_blank" rel="noopener noreferrer"
-                    className="w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-110"
+                  <a href="https://twitter.com/jerseyclubradio" aria-label="Jersey Club Radio on X (Twitter)" target="_blank" rel="noopener noreferrer"
+                    className="w-8 h-8 rounded-full flex items-center justify-center transition duration-200 hover:scale-110"
                     style={{ background: 'rgba(255,255,255,0.06)' }}
                     onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(157,0,255,0.25)'; (e.currentTarget as HTMLElement).style.boxShadow = '0 0 12px rgba(157,0,255,0.5)'; }}
                     onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.06)'; (e.currentTarget as HTMLElement).style.boxShadow = 'none'; }}
                   >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="#C084FC">
+                    <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="#C084FC">
                       <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.746l7.73-8.835L1.254 2.25H8.08l4.26 5.632L18.245 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
                     </svg>
                   </a>
@@ -294,7 +298,7 @@ export function Layout({ children }: LayoutProps) {
                   <span key={to} className="contents">
                     <Link
                       to={to}
-                      className="text-[10px] text-[#4B3F60] hover:text-[#C084FC] transition-colors duration-200 font-medium tracking-wide"
+                      className="text-[11px] text-[#9B8FB0] hover:text-[#C084FC] transition-colors duration-200 font-medium"
                     >
                       {label}
                     </Link>
@@ -306,11 +310,11 @@ export function Layout({ children }: LayoutProps) {
               </div>
 
               {/* ── Row 4: Copyright ── */}
-              <p className="text-[10px] font-mono text-[#2B2040] text-center">
+              <p className="text-[11px] text-[#8F82A8] text-center">
                 Copyright 2026 Jersey Club Radio 24/7
               </p>
-              <p className="text-[10px] text-[#3B2F50] text-center mt-[5px] mb-[0px]">&copy; Built by a Jersey Club DJ</p>
-              <p className="text-[10px] text-[#5B4F70] text-center mt-[5px]">
+              <p className="text-[11px] text-[#8F82A8] text-center mt-[5px] mb-[0px]">&copy; Built by a Jersey Club DJ</p>
+              <p className="text-[11px] text-[#8F82A8] text-center mt-[5px]">
                 Design, development &amp; SEO by{' '}
                 <a href="https://robertvanliew.com" target="_blank" rel="noopener" className="font-semibold text-[#A99DBF] hover:text-[#C77DFF] underline-offset-2 hover:underline transition-colors">
                   Robert Van Liew
@@ -331,7 +335,7 @@ export function Layout({ children }: LayoutProps) {
               <Link
                 key={path}
                 to={path}
-                className={`flex-1 flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold transition-colors opacity-100 ${active ? 'text-[#9D00FF]' : 'text-[#4B3F60]'
+                className={`flex-1 flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold transition-colors opacity-100 ${active ? 'text-[#C084FC]' : 'text-[#8F82A8]'
                   }`}
                 style={isCrateItem && is24k && active ? { color: '#fcf6ba' } : {}}
               >
