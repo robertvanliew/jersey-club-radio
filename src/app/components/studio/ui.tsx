@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Ev } from '../../lib/studio';
 import { eqDefault, type Eq } from '../../lib/eq';
 import type { Inst } from '../../lib/inst';
+import type { Auto } from '../../lib/auto';
 export type { Eq };
 
 export const C = {
@@ -47,12 +48,25 @@ export type KeyFrom = 'acid' | 'name' | 'detected' | 'manual' | 'library';
 export type Comp = { on: boolean; thr: number[]; gain: number[] };
 /** Sidechain: duck this track's chosen bands whenever `src` plays ('kick', 'beat', 'chops' or a track id) */
 export type Duck = { src: string | null; amt: number; rel: number; bands: boolean[] };
+/** A tempo-synced delay: time in beats, feedback 0..0.9, mix (send) 0..1, tone 0..1 (how dark each repeat gets), ping-pong bounces left and right */
+export type Delay = { on: boolean; time: number; fb: number; mix: number; tone: number; pingpong: boolean };
 /** Per-track effects. filter: -1 (low-pass, dark) .. 0 (off) .. 1 (high-pass, thin). verb: reverb send 0..1 */
-export type Fx = { filter?: number; verb?: number; eq?: Eq; comp?: Comp; duck?: Duck };
+export type Fx = { filter?: number; verb?: number; eq?: Eq; comp?: Comp; duck?: Duck; delay?: Delay; /** lines drawn over the song: volume, pan, filter, sends */ auto?: Auto };
 /** A flat six-band EQ (the maths is in lib/eq) */
 export const EQ0: Eq = eqDefault();
 export const COMP0: Comp = { on: false, thr: [-18, -18, -18], gain: [0, 0, 0] };
 export const DUCK0: Duck = { src: null, amt: 0.7, rel: 0.5, bands: [true, true, true] };
+export const DELAY0: Delay = { on: false, time: 0.75, fb: 0.45, mix: 0.35, tone: 0.65, pingpong: true };
+/** Delay times, in beats */
+export const DELAY_TIMES: [number, string][] = [[0.25, '1/16'], [1 / 3, '1/8 triplet'], [0.5, '1/8'], [0.75, '1/8 dotted'], [1, '1/4'], [1.5, '1/4 dotted'], [2, '1/2'], [4, '1 bar']];
+/** The delay's tone knob as a cutoff: each repeat passes through this low-pass, so the echoes get darker */
+export const delayToneHz = (t: number) => 400 * 2 ** (clamp(t, 0, 1) * 5.3);
+/** A delay as a saved project holds it, with anything unusable put right */
+export function tidyDelay(raw: unknown): Delay | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Partial<Delay>, num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : d);
+  return { on: !!r.on, time: DELAY_TIMES.some(([t]) => t === r.time) ? (r.time as number) : DELAY0.time, fb: num(r.fb, 0, 0.9, DELAY0.fb), mix: num(r.mix, 0, 1, DELAY0.mix), tone: num(r.tone, 0, 1, DELAY0.tone), pingpong: r.pingpong !== false };
+}
 /** Where the compressor's three bands split */
 export const BAND_HZ = [200, 2500];
 export const BAND_NAMES = ['Low', 'Mid', 'High'];
@@ -60,7 +74,7 @@ export const BAND_NAMES = ['Low', 'Mid', 'High'];
 export const usesBands = (x: Fx) => !!x.comp?.on || ducking(x);
 export const ducking = (x: Fx) => !!x.duck?.src && x.duck.amt > 0 && x.duck.bands.some(Boolean);
 /** What counts as mixing: a change to only these goes into Undo as one step */
-export const MIX_KEYS = ['vol', 'pan', 'mute', 'solo', 'filter', 'verb', 'eq', 'comp', 'duck'] as const;
+export const MIX_KEYS = ['vol', 'pan', 'mute', 'solo', 'filter', 'verb', 'eq', 'comp', 'duck', 'delay'] as const;
 export type BeatTrack = { vol: number; pan: number; mute: boolean; solo: boolean; events: Ev[] } & Fx;
 /** Filter knob position to the two cutoffs, DJ-mixer style: one knob, dark to the left, thin to the right */
 export const filterHz = (v = 0) => ({ lp: v < 0 ? 20000 * 2 ** (v * 9.3) : 20000, hp: v > 0 ? 20 * 2 ** (v * 9.5) : 10 });

@@ -3,7 +3,7 @@
 // long (two are shown at a time) and repeats wherever the Beat track has clips; its length
 // is its own and never changes the length of the song.
 import { useRef, useState } from 'react';
-import { Upload, RotateCcw, FileMusic } from 'lucide-react';
+import { Upload, RotateCcw, FileMusic, SlidersVertical } from 'lucide-react';
 import {
   LANES, TRIP, LANE_LABEL, LANE_COLOR, PRESETS, MIDI_PATTERNS, DEFAULT_VEL, ACCENT_VEL, GHOST_VEL, PATTERN_BARS,
   clonePattern, emptyPattern, patternBars, tripOf, toggleTrip, setTrip, hasBuiltIn, events,
@@ -36,6 +36,8 @@ export function BeatEditor(props: {
   onResize: (bars: number) => void;
   /** Replace the pattern with one read from MIDI files (one per drum, or one with drum-map notes) */
   onImportMidi: (files: File[]) => void;
+  /** Open a drum's own EQ in the Mixer, and which drums have one doing something */
+  onEq?: (l: Lane) => void; laneEqOn?: Partial<Record<Lane, boolean>>;
   /** Phones: one drum at a time, its two bars as big touch cells */
   compact?: boolean;
 }) {
@@ -189,6 +191,9 @@ export function BeatEditor(props: {
             <input type="file" accept="audio/*,.mid,.midi" className="sr-only" onChange={e => { props.onLoadSound(lane, e.target.files?.[0]); e.target.value = ''; }} />
           </label>
           {s?.from === 'yours' && <button onClick={() => props.onResetSound(lane)} aria-label={`Back to the built-in ${LANE_LABEL[lane]}`} className="w-8 h-8 rounded flex items-center justify-center text-[#A99DBF]" style={toolStyle}><RotateCcw className="w-3.5 h-3.5" aria-hidden="true" /></button>}
+          {props.onEq && <button onClick={() => props.onEq!(lane)} aria-label={`EQ for ${LANE_LABEL[lane]}${props.laneEqOn?.[lane] ? ' (on)' : ''}`} title={`${LANE_LABEL[lane]}: its own EQ, in the Mixer`} className={`${toolBtn} h-8`} style={{ ...toolStyle, borderColor: props.laneEqOn?.[lane] ? col : C.line }}>
+            <SlidersVertical className="w-3.5 h-3.5" aria-hidden="true" /> EQ{props.laneEqOn?.[lane] && <span aria-hidden="true" className="w-1.5 h-1.5 rounded-sm" style={{ background: col }} />}
+          </button>}
         </div>
         {Array.from({ length: (to - from) / 4 }, (_, i) => from / 4 + i).map(bar => (
           <div key={bar} className="flex flex-col gap-1.5">
@@ -279,6 +284,13 @@ export function BeatEditor(props: {
                   <span className="block text-[11px] font-bold leading-tight truncate" style={{ color: LANE_TEXT[lane] ?? LANE_COLOR[lane] }}>{LANE_LABEL[lane]}</span>
                   <span className="block text-[10px] leading-tight text-[#8F82A8] truncate">{s ? (s.from === 'yours' ? s.name : 'Kit sample') : silent ? 'Empty: load a sound' : 'Built-in synth'}</span>
                 </button>
+                {props.onEq && (
+                  <button onClick={() => props.onEq!(lane)} aria-label={`EQ for ${LANE_LABEL[lane]}${props.laneEqOn?.[lane] ? ' (on)' : ''}`} title={`${LANE_LABEL[lane]}: its own EQ, in the Mixer${props.laneEqOn?.[lane] ? ' (on)' : ''}`}
+                    className="w-6 h-6 shrink-0 rounded flex items-center justify-center text-[#A99DBF] hover:text-white relative" style={{ ...toolStyle, borderColor: props.laneEqOn?.[lane] ? LANE_COLOR[lane] : C.line }}>
+                    <SlidersVertical className="w-3 h-3" aria-hidden="true" />
+                    {props.laneEqOn?.[lane] && <span aria-hidden="true" className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-sm" style={{ background: LANE_COLOR[lane] }} />}
+                  </button>
+                )}
                 <label className="w-6 h-6 shrink-0 rounded flex items-center justify-center text-[#A99DBF] hover:text-white cursor-pointer" style={toolStyle} title={`Load your own ${LANE_LABEL[lane].toLowerCase()} sound`}>
                   <Upload className="w-3 h-3" aria-hidden="true" /><span className="sr-only">Load your own {LANE_LABEL[lane]} sound</span>
                   <input type="file" accept="audio/*,.mid,.midi" className="sr-only" onChange={e => { props.onLoadSound(lane, e.target.files?.[0]); e.target.value = ''; }} />

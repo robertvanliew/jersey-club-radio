@@ -193,7 +193,7 @@ try {
     await page.getByRole('tab', { name: 'Mixer' }).click();
     await page.getByLabel(/^Effects on Harbor Static 808/).click();
     const fxNames = await page.getByRole('tablist', { name: 'Effects' }).getByRole('tab').allTextContents();
-    check('the effects are three tabs: EQ, Compressor, Sidechain', fxNames.length === 3 && /^EQ/.test(fxNames[0]) && /^Compressor/.test(fxNames[1]) && /^Sidechain/.test(fxNames[2]), fxNames.join(' | '));
+    check('the effects are four tabs: EQ, Compressor, Sidechain, Delay', fxNames.length === 4 && /^EQ/.test(fxNames[0]) && /^Compressor/.test(fxNames[1]) && /^Sidechain/.test(fxNames[2]) && /^Delay/.test(fxNames[3]), fxNames.join(' | '));
     await fxTab(page, /^Sidechain/).click();
     const scSource = page.getByLabel('Harbor Static 808 sidechain source');
     check('the sidechain is on screen without scrolling', await reachable(scSource));

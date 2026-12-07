@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Play, Square, Plus, Download, FileMusic, FileAudio, Trash2, Link2, Repeat, Scissors } from 'lucide-react';
 import { KEY_NAMES, FADE_SHAPES, FADE_LENGTHS, fadesOf, type LibLoop, type LibPattern, type Ev, type FadeShape } from '../../lib/studio';
 import { keyShiftFull, keyLabel, camelot } from '../../lib/key';
-import { C, Fader, Knob, Meter, Toggle, Waveform, clamp, filterText, toolBtn, toolStyle, COMP0, DUCK0, BAND_NAMES, type AudioTrack, type Comp, type Duck } from './ui';
+import { C, Fader, Knob, Meter, Toggle, Waveform, clamp, filterText, toolBtn, toolStyle, COMP0, DUCK0, DELAY0, DELAY_TIMES, delayToneHz, BAND_NAMES, type AudioTrack, type Comp, type Duck, type Delay } from './ui';
 import { EqPanel, EqTools, Dial } from './EqPanel';
 import { eqOf, eqActive, type Eq } from '../../lib/eq';
 
@@ -90,9 +90,9 @@ export function SoundBrowser({ loops, patterns, previewId, bpm, playing, busy, o
 
 // ── Mixer: a strip per track and a master, each with a fader, pan, mute, solo and a meter, and
 // beside them the highlighted track's effects, a tab each: the six-band EQ, the three-band
-// compressor and the sidechain ──
-export type FxTab = 'eq' | 'comp' | 'duck';
-type StripFx = { filter: number; verb: number; eq: Eq; comp: Comp; duck: Duck };
+// compressor, the sidechain and the tempo-synced delay ──
+export type FxTab = 'eq' | 'comp' | 'duck' | 'delay';
+type StripFx = { filter: number; verb: number; eq: Eq; comp: Comp; duck: Duck; delay: Delay };
 export type Strip = { id: string; name: string; color: string; /** a mono track: all middle, no sides */ mono?: boolean; vol: number; pan: number; mute: boolean; solo: boolean; set: (p: Partial<{ vol: number; pan: number; mute: boolean; solo: boolean } & StripFx>) => void } & Partial<StripFx>;
 
 const db = (v: number) => `${v > 0 ? '+' : ''}${(Math.round(v * 10) / 10).toFixed(1)} dB`;
@@ -128,26 +128,51 @@ function MasterFx({ eq, set, onHint, spectrum, compact, listen, setListen }: { e
     </div>
   );
 }
+/** One drum of the beat, for its own EQ */
+export type Drum = { lane: string; name: string; color: string; eq: Eq; set: (e: Eq) => void };
 /** The highlighted track's effects. Turning any knob switches that effect on. */
-function FxPanel({ s, sources, register, onHint, tab, setTab, spectrum, compact, listen, setListen }: {
+function FxPanel({ s, sources, register, onHint, tab, setTab, spectrum, compact, listen, setListen, drums, drum = null, setDrum }: {
   listen?: Listen; setListen?: (l: Listen) => void;
+  /** The Beat track only: each drum has an EQ of its own, before the Beat's */
+  drums?: Drum[]; drum?: string | null; setDrum?: (lane: string | null) => void;
   s: Strip; sources: { id: string; name: string }[]; register: (id: string, el: HTMLElement | null) => void; onHint: (t: string) => void;
   tab: FxTab; setTab: (t: FxTab) => void; spectrum?: (id: string) => { db: Float32Array; sr: number } | null; compact?: boolean;
 }) {
-  const eq = eqOf(s.eq), comp = s.comp ?? COMP0, duck = s.duck ?? DUCK0;
+  const eq = eqOf(s.eq), comp = s.comp ?? COMP0, duck = s.duck ?? DUCK0, delay = s.delay ?? DELAY0;
   const ducked = !!duck.src && duck.amt > 0 && duck.bands.some(Boolean);
-  const tabs: [FxTab, string, boolean][] = [['eq', 'EQ', eqActive(eq)], ['comp', 'Compressor', comp.on], ['duck', 'Sidechain', ducked]];
+  // The Beat's EQ tab holds a picker: the whole beat, or one drum on its own
+  const picks = s.id === 'beat' && drums ? drums : null, d = picks?.find(x => x.lane === drum) ?? null;
+  const eqShown = d ? d.eq : eq, setEqShown = d ? d.set : (next: Eq) => s.set({ eq: next });
+  const eqId = d ? `lane:${d.lane}` : s.id, eqName = d ? d.name : s.name, eqColor = d ? d.color : s.color;
+  const tabs: [FxTab, string, boolean][] = [['eq', 'EQ', eqActive(eq)], ['comp', 'Compressor', comp.on], ['duck', 'Sidechain', ducked], ['delay', 'Delay', delay.on]];
   const setComp = (p: Partial<Comp>) => s.set({ comp: { ...comp, on: true, ...p } });
+  const setDelay = (p: Partial<Delay>) => s.set({ delay: { ...delay, on: true, ...p } });
+  const timeText = (t: number) => DELAY_TIMES.find(([v]) => v === t)?.[1] ?? `${t} beats`;
   const setDuck = (p: Partial<Duck>) => s.set({ duck: { ...duck, ...p } });
   const at = <T,>(list: T[], i: number, v: T) => list.map((x, k) => (k === i ? v : x));
   const row = 'flex flex-wrap items-start gap-x-3 gap-y-2 py-2.5';
   const others = sources.filter(x => x.id !== s.id && !(s.id === 'beat' && x.id === 'kick'));
   return (
     <div data-fx="" className="p-3 min-w-0">
-      <FxHead name={s.name} color={s.color} tabs={tabs} tab={tab} setTab={setTab} eq={eq} setEq={next => s.set({ eq: next })} onHint={onHint} compact={compact} />
+      <FxHead name={s.name} color={s.color} tabs={tabs} tab={tab} setTab={setTab} eq={eqShown} setEq={setEqShown} onHint={onHint} compact={compact} />
 
-      {tab === 'eq' && <EqPanel name={s.name} color={s.color} eq={eq} set={next => s.set({ eq: next })} spectrum={spectrum ? () => spectrum(s.id) : undefined} onHint={onHint} compact={compact} tools={!!compact} mono={s.mono}
-        listen={listen?.id === s.id ? listen.band : null} setListen={setListen ? b => setListen(b == null ? null : { id: s.id, band: b }) : undefined} />}
+      {tab === 'eq' && picks && (
+        <div role="group" aria-label="Which EQ" className="flex flex-wrap items-center gap-1 mb-2.5" data-drum-picker="">
+          <span className={`${compact ? 'text-xs' : 'text-[11px]'} text-[#A99DBF] mr-1`}>EQ for</span>
+          {[{ lane: '', name: 'Whole beat', color: s.color, eq, set: setEqShown }, ...picks].map(x => {
+            const on = (x.lane || null) === (d?.lane ?? null), lit = eqActive(x.eq);
+            return (
+              <button key={x.lane || 'beat'} onClick={() => setDrum?.(x.lane || null)} aria-pressed={on} aria-label={`${x.name} EQ${lit ? ' (on)' : ''}`} title={x.lane ? `${x.name} on its own, before the Beat’s EQ` : 'The whole beat, every drum together'}
+                className={`${compact ? 'h-8 px-2.5 text-xs' : 'h-6 px-2 text-[11px]'} rounded font-bold flex items-center gap-1`}
+                style={{ background: on ? C.raisedHover : C.raised, color: on ? C.text : C.dim, border: `1px solid ${on ? x.color : C.line}` }}>
+                {x.name}{lit && <span className="sr-only"> on</span>}{lit && <span aria-hidden="true" className="w-1.5 h-1.5 rounded-sm" style={{ background: x.color }} />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {tab === 'eq' && <EqPanel key={eqId} name={eqName} color={eqColor} eq={eqShown} set={setEqShown} spectrum={spectrum ? () => spectrum(eqId) : undefined} onHint={onHint} compact={compact} tools={!!compact} mono={d ? true : s.mono}
+        listen={listen?.id === eqId ? listen.band : null} setListen={setListen ? b => setListen(b == null ? null : { id: eqId, band: b }) : undefined} />}
 
       {tab === 'comp' && <div className={row}>
         <div className="w-[76px] shrink-0 flex flex-col gap-1">
@@ -189,13 +214,36 @@ function FxPanel({ s, sources, register, onHint, tab, setTab, spectrum, compact,
         </div>
         <p className="basis-full text-[10px] text-[#8F82A8] leading-tight">{duck.src ? `${s.name} dips each time ${others.find(x => x.id === duck.src)?.name ?? 'the source'} plays, then comes back.` : `Pick what ${s.name} should make room for. The classic move: an 808 or a pad ducking on the kick drum.`}</p>
       </div>}
+
+      {tab === 'delay' && <div className={row} data-delay-panel="">
+        <div className="w-[76px] shrink-0 flex flex-col gap-1">
+          <Toggle on={delay.on} onClick={() => { s.set({ delay: { ...delay, on: !delay.on } }); onHint(delay.on ? `${s.name}: delay off.` : `${s.name}: delay on, ${timeText(delay.time)} notes, in time with the song.`); }} label={`${s.name} delay`} title="Delay: repeats in time with the song">Delay</Toggle>
+          <span className="text-[10px] text-[#8F82A8] leading-tight">follows the tempo</span>
+        </div>
+        <label className="text-[10px] text-[#A99DBF] flex flex-col gap-1">Time
+          <select value={delay.time} onChange={e => { setDelay({ time: Number(e.target.value) }); onHint(`${s.name} delay: ${timeText(Number(e.target.value))} notes.`); }} aria-label={`${s.name} delay time`}
+            className="h-7 px-1.5 rounded text-xs text-white" style={{ background: C.well, border: `1px solid ${C.line}` }}>
+            {DELAY_TIMES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </label>
+        <Dial name="Feedback" text={`${Math.round(delay.fb * 100)}%`} value={delay.fb} min={0} max={0.9} reset={0.45} onChange={v => setDelay({ fb: v })} label={`${s.name} delay feedback`} color={C.hot} format={v => `${Math.round(v * 100)}%`} onHint={onHint} />
+        <Dial name="Mix" text={`${Math.round(delay.mix * 100)}%`} value={delay.mix} min={0} max={1} reset={0.35} onChange={v => setDelay({ mix: v })} label={`${s.name} delay mix`} color={C.lcd} format={v => `${Math.round(v * 100)}%`} onHint={onHint} />
+        <Dial name="Tone" text={`${(delayToneHz(delay.tone) / 1000).toFixed(1)} kHz`} value={delay.tone} min={0} max={1} reset={0.65} onChange={v => setDelay({ tone: v })} label={`${s.name} delay tone`} color={C.amber} format={v => `repeats darken above ${(delayToneHz(v) / 1000).toFixed(1)} kHz`} onHint={onHint} />
+        <div className="flex flex-col gap-1">
+          <Toggle on={delay.pingpong} onClick={() => setDelay({ pingpong: !delay.pingpong })} label={`${s.name} delay ping-pong`} color="#8FA8FF" title="Each repeat bounces to the other side">Ping-pong</Toggle>
+          <span className="text-[10px] text-[#8F82A8] leading-tight max-w-[150px]">Repeats bounce left and right.</span>
+        </div>
+        <p className="basis-full text-[10px] text-[#8F82A8] leading-tight">Feedback is how many repeats, Mix how loud they are. Draw a Delay send envelope on the track (A) to bring the repeats in and out over the song.</p>
+      </div>}
     </div>
   );
 }
 
-export function Mixer({ strips, master, setMaster, masterEq, setMasterEq, tab: fxTab, setTab: setFxTab, showMaster, setShowMaster, register, onHint, selectedId, onSelect, sources, spectrum, compact = false, listen, setListen }: {
+export function Mixer({ strips, master, setMaster, masterEq, setMasterEq, tab: fxTab, setTab: setFxTab, showMaster, setShowMaster, register, onHint, selectedId, onSelect, sources, spectrum, compact = false, listen, setListen, drums, drum, setDrum }: {
   /** The EQ band being listened to on its own, and on which track ('master' for the master EQ) */
   listen?: Listen; setListen?: (l: Listen) => void;
+  /** Each drum of the beat with its own EQ, and which one the Beat's EQ tab shows (null: the whole beat) */
+  drums?: Drum[]; drum?: string | null; setDrum?: (lane: string | null) => void;
   strips: Strip[]; master: number; setMaster: (v: number) => void; register: (id: string, el: HTMLElement | null) => void; onHint: (t: string) => void;
   masterEq: Eq; setMasterEq: (e: Eq) => void;
   /** Which effect is open, and whether the effects shown are the master's */
@@ -210,7 +258,7 @@ export function Mixer({ strips, master, setMaster, masterEq, setMasterEq, tab: f
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const cur = showMaster ? undefined : strips.find(s => s.id === selectedId) ?? strips[0];
   const len = compact ? 84 : 96; // fader and meter height: the whole strip has to fit the dock
-  const active = (s: Strip) => eqActive(eqOf(s.eq)) || !!s.comp?.on || (!!s.duck?.src && s.duck.amt > 0);
+  const active = (s: Strip) => eqActive(eqOf(s.eq)) || !!s.comp?.on || (!!s.duck?.src && s.duck.amt > 0) || !!s.delay?.on;
   const strip = (s: Strip) => (
     <div key={s.id} data-strip={s.id} className={`w-[88px] shrink-0 flex flex-col items-center py-2 rounded-md ${compact ? 'gap-1.5' : 'gap-1'}`} style={{ background: C.raised, border: `1px solid ${cur?.id === s.id ? s.color : C.line}` }}>
       {/* Two lines, so tracks that start with the same words can still be told apart */}
@@ -268,7 +316,7 @@ export function Mixer({ strips, master, setMaster, masterEq, setMasterEq, tab: f
       </div>
       {(cur || showMaster) && (
         <div className={compact ? '' : 'w-[680px] max-w-[62%] shrink-0 overflow-y-auto'} style={compact ? { borderTop: `1px solid ${C.line}` } : { borderLeft: `1px solid ${C.line}`, background: C.panel }}>
-          {cur ? <FxPanel key={cur.id} s={cur} sources={sources} register={register} onHint={onHint} tab={fxTab} setTab={setFxTab} spectrum={spectrum} compact={compact} listen={listen} setListen={setListen} />
+          {cur ? <FxPanel key={cur.id} s={cur} sources={sources} register={register} onHint={onHint} tab={fxTab} setTab={setFxTab} spectrum={spectrum} compact={compact} listen={listen} setListen={setListen} drums={drums} drum={drum} setDrum={setDrum} />
             : <MasterFx eq={masterEq} set={setMasterEq} onHint={onHint} spectrum={spectrum} compact={compact} listen={listen} setListen={setListen} />}
         </div>
       )}

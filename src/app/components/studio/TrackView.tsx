@@ -4,7 +4,8 @@
 // numbers sit the loop region and the markers. Audio and instrument clips follow the Snap grid, so
 // they can be cut and placed inside a bar; drum and chop clips stay on whole bars.
 import { useEffect, useRef, useState } from 'react';
-import { Plus, MoreVertical, Link2 } from 'lucide-react';
+import { Plus, MoreVertical, Link2, Spline, Trash2, X } from 'lucide-react';
+import { AUTO_PARAMS, autoParam, autoText, autoAt, setPt, movePt, removePts, hasAuto, type Auto, type AutoParam, type AutoPt } from '../../lib/auto';
 import { paint, erase, split, phase, fadesOf, fadeGain, snapTo, floorTo, posLabel, lenLabel, markLabel, LANE_COLOR, type Ev, type Hit, type Mark } from '../../lib/studio';
 import { C, Fader, Knob, Meter, Toggle, Waveform, Menu, clamp, toolBtn, toolStyle, type AudioTrack, type BeatTrack, type MenuItem } from './ui';
 import { LOOP_MIME } from './Panels';
@@ -46,6 +47,9 @@ export function TrackView(p: {
   marks: Mark[]; setMarks: (m: Mark[]) => void; onAddMark: (at: number) => void;
   /** Tie clips together so they select and move as one, and let them go again */
   onGroup: (refs: ClipRef[]) => void; onUngroup: (refs: ClipRef[]) => void;
+  /** Automation lanes: which parameter's lane is open under each track, and the points on each line */
+  autoShown: Record<string, AutoParam>; onShowAuto: (id: string, param: AutoParam | null) => void; onToggleAuto: (id: string) => void;
+  setAuto: (id: string, param: AutoParam, pts: AutoPt[]) => void;
   /** Touch screens: taps add clips to the selection instead of replacing it */
   multi?: boolean;
   /** Bar where a recording is running, drawn as a growing red clip (on the track it is going onto, or a new row) */
@@ -76,6 +80,7 @@ export function TrackView(p: {
   const [markDraft, setMarkDraft] = useState<{ id: string; at: number } | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
   const [panning, setPanning] = useState(false);
+  const [autoDraft, setAutoDraft] = useState<{ id: string; param: AutoParam; pts: AutoPt[] } | null>(null);
   /** The part of the timeline on screen, in waveform tiles: only those are drawn */
   const [view, setView] = useState({ a: -1, b: 4 });
   const MK = p.compact ? 22 : 16, RULER = 36 + MK; // the ruler: loop strip, marker lane, bar numbers
@@ -113,12 +118,18 @@ export function TrackView(p: {
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', done); window.addEventListener('pointercancel', done);
   };
 
-  // Ctrl + wheel (and a pinch on a trackpad) zooms on the pointer. Only the tiles of waveform on screen are drawn.
+  // The mouse wheel over the song zooms on the pointer (a pinch on a trackpad too). Shift + wheel
+  // scrolls along the song, Alt + wheel (or Ctrl + Shift) scrolls the tracks; over the track headers
+  // the wheel scrolls up and down as usual. Only the tiles of waveform on screen are drawn.
   const zoomNow = useRef(p.onZoom); zoomNow.current = p.onZoom;
+  const headW = useRef(H); headW.current = H;
   useEffect(() => {
     const sc = p.scrollRef.current; if (!sc) return;
     const wheel = (e: WheelEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
+      if (e.altKey || (e.ctrlKey && e.shiftKey)) { e.preventDefault(); sc.scrollTop += e.deltaY; return; }
+      if (e.shiftKey) { e.preventDefault(); sc.scrollLeft += e.deltaY || e.deltaX; return; }
+      if (!e.deltaY) return; // a sideways swipe scrolls along the song on its own
+      if (!(e.ctrlKey || e.metaKey) && e.clientX < sc.getBoundingClientRect().left + headW.current) return;
       e.preventDefault();
       zoomNow.current(Math.exp(-clamp(e.deltaY, -120, 120) * 0.0025), e.clientX);
     };
@@ -187,6 +198,8 @@ export function TrackView(p: {
       { label: s.mute ? 'Unmute' : 'Mute', onPick: () => set({ mute: !s.mute }) },
       { label: s.solo ? 'Solo off' : 'Solo', onPick: () => set({ solo: !s.solo }) },
       { label: 'Select all its clips', disabled: !row.evs.length, onPick: () => p.onSelection(row.evs.map(e => ({ id, start: e.start }))) },
+      { label: p.autoShown[id] ? 'Hide the envelope' : 'Envelope (volume, pan, filter or a send over the song)', keys: 'A', onPick: () => p.onToggleAuto(id) },
+      ...(p.compact && p.autoShown[id] ? AUTO_PARAMS.map(x => ({ label: `${x.id === p.autoShown[id] ? '• ' : ''}${x.name} line${autoOf(id)?.[x.id]?.length ? ' (drawn)' : ''}`, onPick: () => p.onShowAuto(id, x.id) })) : []),
       ...(t && !t.blank && !t.inst ? [{ label: 'Chop to pads', onPick: () => p.onChopTrack(id) }, { label: 'Play it on the keys', onPick: () => p.onAddInst('sampler', id) }] : []),
       ...(t ? ['sep' as const, { label: 'Remove track', danger: true, onPick: () => p.removeTrack(id) }] : []),
     ];
@@ -222,6 +235,7 @@ export function TrackView(p: {
     lastPointer.current = e.pointerType;
     p.onSelect(id);
     if (e.button !== 0 || tool === 'hand') return;
+    if (onLine(id, e)) { autoDown(id, p.autoShown[id]!, e); return; }
     if (p.tracks.find(t => t.id === id)?.blank) { p.onHint('This track is empty. Press R (or the mic button) to record into it from the start marker.'); return; }
     if (tool === 'select') {
       if (e.pointerType !== 'mouse') return; // a finger scrolls the song
@@ -261,6 +275,7 @@ export function TrackView(p: {
     if (tool === 'hand') return; // the Hand never edits: the press falls through and drags the view
     e.stopPropagation(); p.onSelect(id);
     if (e.button !== 0) return;
+    if (onLine(id, e)) { autoDown(id, p.autoShown[id]!, e); return; }
     // a grouped clip stands for its whole group
     const ev = evs[idx], touch = e.pointerType !== 'mouse', mine = isSel(id, ev.start), team = withGroup(id, ev);
     if (tool === 'erase') { e.preventDefault(); p.setEvents(id, evs.filter((_, i) => i !== idx)); p.onSelection(p.selection.filter(s => !(s.id === id && s.start === ev.start))); return; }
@@ -451,6 +466,107 @@ export function TrackView(p: {
     });
   };
 
+  // ── Envelopes: a parameter drawn as a line over the track itself. The line is grabbed where it
+  // runs (or at its points); everything else on the track still works around it ──
+  const PAD = 5; // px: the line keeps off the row's edges
+  const autoOf = (id: string): Auto | undefined => (id === 'beat' ? p.beat.auto : id === 'chops' ? p.chops?.track.auto : p.tracks.find(t => t.id === id)?.auto);
+  const envPts = (id: string, param: AutoParam) => (autoDraft?.id === id && autoDraft.param === param ? autoDraft.pts : autoOf(id)?.[param] ?? []);
+  const yOfV = (v: number, h: number) => PAD + (1 - v) * (h - 2 * PAD);
+  /** True when a press lands on the shown envelope (its line or a point), so the line is what gets edited, not a clip */
+  const onLine = (id: string, e: React.PointerEvent) => {
+    const param = p.autoShown[id];
+    if (!param || tool === 'hand' || e.button !== 0) return false;
+    if ((e.target as HTMLElement).closest('[data-auto-pt]')) return true;
+    if (tool === 'draw') return true; // while the envelope is shown, Draw paints the line anywhere on the track
+    const lane = (e.target as HTMLElement).closest('[data-lane]')?.getBoundingClientRect();
+    if (!lane) return false;
+    const pts = envPts(id, param), v = pts.length ? autoAt(pts, posAtX(e.clientX)) : autoParam(param).neutral;
+    return Math.abs(e.clientY - lane.top - yOfV(v, rowH(id))) <= (e.pointerType === 'mouse' ? 8 : 16);
+  };
+  const autoDown = (id: string, param: AutoParam, e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation(); p.onSelect(id);
+    const name = trackName(id), lane = (e.target as HTMLElement).closest('[data-lane]')!.getBoundingClientRect(), h = rowH(id), info = autoParam(param);
+    const saved = autoOf(id)?.[param] ?? [];
+    const atOf = (x: number) => clamp(snapTo(posAtX(x), p.snap), 0, bars), vOf = (y: number) => clamp(1 - (y - lane.top - PAD) / (h - 2 * PAD), 0, 1);
+    const tell = (at: number, v: number) => p.onHint(`${name} ${info.name.toLowerCase()}: ${autoText(param, v)} at ${posLabel(at)}`);
+    const hit = (e.target as HTMLElement).closest<HTMLElement>('[data-auto-pt]'), idx = hit ? Number(hit.dataset.autoPt) : -1;
+    let pts = saved;
+    const draft = (next: AutoPt[]) => { pts = next; setAutoDraft({ id, param, pts: next }); };
+    if (tool === 'erase') {
+      // sweep away the points between where the press began and where it is now
+      const a0 = posAtX(e.clientX);
+      if (idx >= 0) draft(saved.filter((_, k) => k !== idx));
+      track(m => draft(removePts(saved, a0, posAtX(m.clientX))), () => { setAutoDraft(null); if (pts.length !== saved.length) p.setAuto(id, param, pts); });
+      return;
+    }
+    if (idx >= 0 || tool !== 'draw') {
+      // a point: new where you pressed, or the one under the pointer; then it follows the drag
+      let at = idx >= 0 ? saved[idx].at : atOf(e.clientX), v = idx >= 0 ? saved[idx].v : vOf(e.clientY);
+      let cur = idx >= 0 ? saved : setPt(saved, at, v), i = cur.findIndex(x => x.at === at);
+      draft(cur); tell(at, v);
+      track(m => { at = atOf(m.clientX); v = vOf(m.clientY); cur = movePt(cur, i, at, v); i = cur.findIndex(x => x.at === at); draft(cur); tell(at, v); },
+        () => { setAutoDraft(null); p.setAuto(id, param, cur); });
+      return;
+    }
+    // Draw: a freehand line, one point per grid step the pointer passes
+    let last = atOf(e.clientX), cur = setPt(saved, last, vOf(e.clientY));
+    draft(cur); tell(last, vOf(e.clientY));
+    track(m => {
+      const at = atOf(m.clientX), v = vOf(m.clientY), step = p.snap, lo = Math.min(last, at), hi = Math.max(last, at);
+      cur = removePts(cur, lo, hi);
+      for (let x = lo; x <= hi + 1e-9; x += step) cur = setPt(cur, +x.toFixed(6), v);
+      last = at; draft(cur); tell(at, v);
+    }, () => { setAutoDraft(null); p.setAuto(id, param, cur); });
+  };
+  /** The envelope over a track: the shown line and its points, with the track's other lines faint behind it */
+  const envelope = (id: string) => {
+    const param = p.autoShown[id];
+    if (!param) return null;
+    const h = rowH(id), auto = autoOf(id), info = autoParam(param), pts = envPts(id, param), name = trackName(id);
+    const path = (list: AutoPt[]) => (list.length ? [`M0,${yOfV(list[0].v, h)}`, ...list.map(x => `L${x.at * ppb},${yOfV(x.v, h)}`), `L${width},${yOfV(list[list.length - 1].v, h)}`].join(' ') : '');
+    const base = yOfV(info.neutral, h), line = path(pts);
+    const removeAt = (i: number) => p.setAuto(id, param, pts.filter((_, k) => k !== i));
+    return <>
+      <svg width={width} height={h} className="absolute inset-0 pointer-events-none z-[2]" aria-hidden="true" data-auto-lane={id} data-auto-param={param}>
+        {AUTO_PARAMS.filter(x => x.id !== param && auto?.[x.id]?.length).map(x => <path key={x.id} d={path(auto![x.id]!)} fill="none" stroke={x.color} strokeOpacity={0.4} strokeWidth={1} strokeDasharray="4 3" />)}
+        <line x1={0} x2={width} y1={base} y2={base} stroke={info.color} strokeOpacity={0.5} strokeDasharray="3 4" />
+        {line && <>
+          <path d={`${line} L${width},${base} L0,${base} Z`} fill={info.color} fillOpacity={0.12} />
+          <path d={line} fill="none" stroke="#07050C" strokeOpacity={0.7} strokeWidth={4} strokeLinejoin="round" />
+          <path d={line} fill="none" stroke={info.color} strokeWidth={2} strokeLinejoin="round" />
+        </>}
+      </svg>
+      {pts.map((x, i) => (
+        <span key={i} data-auto-pt={i} role="slider" tabIndex={-1} aria-label={`${name} ${info.name.toLowerCase()} point ${i + 1}`} aria-valuemin={0} aria-valuemax={1} aria-valuenow={+x.v.toFixed(3)} aria-valuetext={`${autoText(param, x.v)} at ${posLabel(x.at)}`}
+          onPointerDown={e => autoDown(id, param, e)}
+          onDoubleClick={e => { e.stopPropagation(); removeAt(i); }}
+          onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY, label: `${name} ${info.name.toLowerCase()} envelope`, items: [
+            { label: 'Remove this point', onPick: () => removeAt(i) },
+            { label: 'Clear the line', danger: true, onPick: () => p.setAuto(id, param, []) },
+            { label: 'Hide the envelope', keys: 'A', onPick: () => p.onShowAuto(id, null) },
+          ] }); }}
+          title={`${info.name}: ${autoText(param, x.v)} at ${posLabel(x.at)}. Drag to move it, double-click to remove it.`}
+          className={`absolute w-3 h-3 -ml-1.5 -mt-1.5 rounded-full touch-none z-[3] ${tool === 'hand' ? 'pointer-events-none' : tool === 'erase' ? 'cursor-not-allowed' : 'cursor-grab'}`}
+          style={{ left: x.at * ppb, top: yOfV(x.v, h), background: '#fff', border: `2px solid ${info.color}`, boxShadow: '0 1px 3px rgba(0,0,0,0.6)' }} />
+      ))}
+    </>;
+  };
+  /** The envelope's controls in the track's header: which line is shown, clear it, hide it */
+  const envHead = (id: string, name: string) => {
+    const param = p.autoShown[id]!, auto = autoOf(id), info = autoParam(param), pts = auto?.[param] ?? [];
+    return (
+      <div className="flex items-center gap-1" data-auto-head={id}>
+        <Spline className="w-3.5 h-3.5 shrink-0" aria-hidden="true" style={{ color: info.color }} />
+        <select value={param} onChange={e => p.onShowAuto(id, e.target.value as AutoParam)} aria-label={`${name} automation lane`} title="Which line is shown on the track. A dot marks the ones with points."
+          className="h-6 px-1 rounded text-[11px] text-white flex-1 min-w-0" style={{ background: C.well, border: `1px solid ${C.line}` }}>
+          {AUTO_PARAMS.map(x => <option key={x.id} value={x.id}>{x.name}{auto?.[x.id]?.length ? ' •' : ''}</option>)}
+        </select>
+        <button onClick={() => p.setAuto(id, param, [])} disabled={!pts.length} aria-label={`Clear ${name} ${info.name.toLowerCase()} automation`} title="Clear this line" className="w-6 h-6 rounded flex items-center justify-center text-[#A99DBF] hover:text-white disabled:opacity-40" style={toolStyle}><Trash2 className="w-3 h-3" aria-hidden="true" /></button>
+        <button onClick={() => p.onShowAuto(id, null)} aria-label={`Hide ${name} automation`} title="Hide the envelope (its lines still play)" className="w-6 h-6 rounded flex items-center justify-center text-[#A99DBF] hover:text-white" style={toolStyle}><X className="w-3 h-3" aria-hidden="true" /></button>
+      </div>
+    );
+  };
   /** The bottom edge of a track's header: drag it to size the track */
   const sizer = (id: string, name: string) => (
     <div role="separator" aria-orientation="horizontal" tabIndex={0} aria-label={`${name} track height`} aria-valuenow={rowH(id)} aria-valuemin={minRow} aria-valuemax={ROW_MAX} data-row-size={id}
@@ -487,10 +603,16 @@ export function TrackView(p: {
         </div>
         <Toggle on={s.mute} onClick={() => set({ mute: !s.mute })} label={`Mute ${name}`} color={C.hot}>M</Toggle>
         <Toggle on={s.solo} onClick={() => set({ solo: !s.solo })} label={`Solo ${name}`} color={C.amber}>S</Toggle>
+        <button onClick={() => p.onToggleAuto(id)} aria-pressed={!!p.autoShown[id]} aria-label={`Automation for ${name}${hasAuto(autoOf(id)) ? ' (drawn)' : ''}`} title={`Envelopes: draw ${name}’s volume, pan, filter or sends over the song (A)`}
+          className="w-5 h-6 rounded flex items-center justify-center hover:text-white relative" style={{ color: p.autoShown[id] ? color : '#8F82A8' }}>
+          <Spline className="w-3.5 h-3.5" aria-hidden="true" />
+          {hasAuto(autoOf(id)) && <span aria-hidden="true" className="absolute top-0.5 right-0 w-1.5 h-1.5 rounded-sm" style={{ background: color }} />}
+        </button>
         <button onClick={e => { const b = e.currentTarget.getBoundingClientRect(); trackMenu(id, b.left, b.bottom + 4); }} aria-label={`More for ${name}`} aria-haspopup="menu" title="Duplicate, rename, remove and more (or right-click the track)" className="w-5 h-6 rounded flex items-center justify-center text-[#8F82A8] hover:text-white"><MoreVertical className="w-3.5 h-3.5" aria-hidden="true" /></button>
       </div>
-      {/* a track dragged down to a sliver keeps its name, mute and solo; the fader comes back as it grows */}
-      {rowH(id) >= 58 && <div className="flex items-center gap-2">
+      {/* a track dragged down to a sliver keeps its name, mute and solo; the fader (or the envelope's controls) comes back as it grows */}
+      {rowH(id) >= 58 && p.autoShown[id] && envHead(id, name)}
+      {rowH(id) >= 58 && !p.autoShown[id] && <div className="flex items-center gap-2">
         <Fader value={s.vol} max={1.25} reset={0.8} length={104} onChange={v => set({ vol: v })} label={`${name} volume`} color={color} format={v => `${Math.round(v * 100)}%`} onHint={p.onHint} />
         <Knob size={20} bipolar value={s.pan} min={-1} max={1} reset={0} onChange={v => set({ pan: Math.abs(v) < 0.04 ? 0 : v })} label={`${name} pan`} color="#8FA8FF" format={v => (Math.abs(v) < 0.04 ? 'centre' : `${Math.round(Math.abs(v) * 100)}% ${v < 0 ? 'left' : 'right'}`)} onHint={p.onHint} />
         <Meter id={id} register={p.register} className="flex-1 h-1.5" />
@@ -501,7 +623,7 @@ export function TrackView(p: {
 
   const lane = (id: string, evs: Ev[], children: React.ReactNode) => (
     <div className={`relative ${tool === 'hand' ? (panning ? 'cursor-grabbing' : 'cursor-grab') : ''}`} data-lane={id} style={{ width, background: p.selectedId === id ? 'rgba(157,0,255,0.05)' : undefined, touchAction: tool === 'select' || tool === 'hand' ? 'pan-x pan-y' : 'none' }} onPointerDown={e => laneDown(id, evs, e)}
-      onContextMenu={e => { e.preventDefault(); if (lastPointer.current === 'mouse') trackMenu(id, e.clientX, e.clientY); }}>{children}</div>
+      onContextMenu={e => { e.preventDefault(); if (lastPointer.current === 'mouse') trackMenu(id, e.clientX, e.clientY); }}>{children}{envelope(id)}</div>
   );
   const rowStyle = (id: string) => ({ height: rowH(id), borderBottom: `1px solid ${C.lineSoft}` });
   // bar lines, beat lines (and 16ths once there is room for them), and every other 4 bars a faint band so phrases read at a glance
