@@ -1,11 +1,12 @@
-// The Studio's beat editor: a 2-bar step grid with per-hit velocity, triplet beats and a
-// velocity lane, plus each drum's mute, solo, volume, pan and sound. Docked under the
-// arrangement; the pattern plays wherever the Beat track has events.
-import { useRef } from 'react';
-import { Upload, RotateCcw } from 'lucide-react';
+// The Studio's beat editor: a step grid with per-hit velocity, triplet beats and a velocity
+// lane, plus each drum's mute, solo, volume, pan and sound. The pattern is 1, 2, 4 or 8 bars
+// long (two are shown at a time) and repeats wherever the Beat track has clips; its length
+// is its own and never changes the length of the song.
+import { useRef, useState } from 'react';
+import { Upload, RotateCcw, FileMusic } from 'lucide-react';
 import {
-  LANES, STEPS, BEATS, TRIP, LANE_LABEL, LANE_COLOR, PRESETS, MIDI_PATTERNS, DEFAULT_VEL, ACCENT_VEL, GHOST_VEL,
-  clonePattern, emptyPattern, tripOf, toggleTrip, setTrip, hasBuiltIn, events,
+  LANES, TRIP, LANE_LABEL, LANE_COLOR, PRESETS, MIDI_PATTERNS, DEFAULT_VEL, ACCENT_VEL, GHOST_VEL, PATTERN_BARS,
+  clonePattern, emptyPattern, patternBars, tripOf, toggleTrip, setTrip, hasBuiltIn, events,
   type Lane, type Pattern,
 } from '../../lib/studio';
 import { C, Knob, Toggle, clamp, toolBtn, toolStyle } from './ui';
@@ -18,6 +19,8 @@ const withCell = (p: Pattern, lane: Lane, a: Addr, v: number) => {
 };
 const cellName = (lane: Lane, a: Addr) => (a.trip ? `${LANE_LABEL[lane]} beat ${a.b + 1} triplet ${a.k + 1}` : `${LANE_LABEL[lane]} step ${a.b * 4 + a.k + 1}`);
 const HEAD = 260;
+/** Lane names as text: the two darkest lane colours are lifted a step so they stay readable at this size */
+const LANE_TEXT: Partial<Record<Lane, string>> = { kick: '#FF5CAD', hat: '#9C93FF' };
 
 export function BeatEditor(props: {
   pattern: Pattern; setPattern: (fn: (p: Pattern) => Pattern) => void; checkpoint: () => void; setHint: (t: string) => void;
@@ -29,6 +32,10 @@ export function BeatEditor(props: {
   laneSolo: Record<Lane, boolean>; setLaneSolo: (fn: (x: Record<Lane, boolean>) => Record<Lane, boolean>) => void;
   controls?: React.ReactNode;
   onAudition: (l: Lane) => void; onLoadSound: (l: Lane, f?: File) => void; onResetSound: (l: Lane) => void; onLoadPreset: (id: string) => void;
+  /** Make the pattern this many bars long */
+  onResize: (bars: number) => void;
+  /** Replace the pattern with one read from MIDI files (one per drum, or one with drum-map notes) */
+  onImportMidi: (files: File[]) => void;
   /** Phones: one drum at a time, its two bars as big touch cells */
   compact?: boolean;
 }) {
@@ -36,6 +43,10 @@ export function BeatEditor(props: {
   const setCell = (lane: Lane, a: Addr, v: number) => setPattern(p => withCell(p, lane, a, v));
   const drag = useRef<{ lane: Lane; a: Addr; y: number; from: number; moved: boolean; wasOn: boolean } | null>(null);
   const anySolo = LANES.some(l => props.laneSolo[l]);
+  // Two bars on screen at a time; longer patterns page through theirs
+  const pb = patternBars(pattern), pages = Math.ceil(pb / 2);
+  const [page, setPage] = useState(0);
+  const pg = Math.min(page, pages - 1), from = pg * 8, to = Math.min(pb * 4, from + 8), cols = (to - from) * 4;
 
   const toggleBeat = (lane: Lane, b: number) => {
     checkpoint(); setSelected(lane);
@@ -70,7 +81,7 @@ export function BeatEditor(props: {
   const velBox = useRef<HTMLDivElement>(null);
   const paintVel = (ev: React.PointerEvent) => {
     const r = velBox.current!.getBoundingClientRect();
-    const at = clamp(((ev.clientX - r.left) / r.width) * STEPS, 0, STEPS - 0.001), b = Math.floor(at / 4), trip = !!tripOf(pattern, selected, b);
+    const at = from * 4 + clamp(((ev.clientX - r.left) / r.width) * cols, 0, cols - 0.001), b = Math.floor(at / 4), trip = !!tripOf(pattern, selected, b);
     const a: Addr = trip ? { b, k: clamp(Math.floor((at - b * 4) / TRIP), 0, 2), trip } : { b, k: Math.floor(at) % 4, trip };
     if (!cellOf(pattern, selected, a)) return;
     const v = clamp(Math.round((1 - (ev.clientY - r.top) / r.height) * 127), 1, 127);
@@ -96,9 +107,9 @@ export function BeatEditor(props: {
       </button>
     );
   };
-  const beatsOf = (lane: Lane, render: (a: Addr, v: number, ml: number) => React.ReactNode, from = 0, to = BEATS) =>
-    Array.from({ length: to - from }, (_, i) => {
-      const b = from + i, t = tripOf(pattern, lane, b), ml = b === 4 && from === 0 && to === BEATS ? 8 : 0;
+  const beatsOf = (lane: Lane, render: (a: Addr, v: number, ml: number) => React.ReactNode, lo = from, hi = to) =>
+    Array.from({ length: hi - lo }, (_, i) => {
+      const b = lo + i, t = tripOf(pattern, lane, b), ml = i === 4 && hi - lo === 8 ? 8 : 0; // a gap between the two bars
       if (t) return (
         <div key={`t${b}`} className="grid gap-[3px]" style={{ gridColumn: 'span 4', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginLeft: ml }}>
           {t.map((v, k) => render({ b, k, trip: true }, v, 0))}
@@ -106,7 +117,35 @@ export function BeatEditor(props: {
       );
       return [0, 1, 2, 3].map(k => render({ b, k, trip: false }, pattern[lane][b * 4 + k], k === 0 ? ml : 0));
     });
-  const grid = { gridTemplateColumns: 'repeat(32, minmax(0, 1fr))' };
+  const grid = { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` };
+  const lengthPicker = (
+    <label className="flex items-center gap-1.5 text-[11px] text-[#A99DBF] shrink-0" title="How long the pattern runs before it repeats. A longer pattern gives you room for variety. The song's length doesn't change.">Pattern
+      <select value={pb} onChange={e => { props.onResize(Number(e.target.value)); setPage(0); }} aria-label="Pattern length"
+        className={`${props.compact ? 'h-8' : 'h-6'} px-1 rounded text-xs text-white`} style={{ background: C.well, border: `1px solid ${C.line}` }}>
+        {PATTERN_BARS.map(n => <option key={n} value={n}>{n} bar{n > 1 ? 's' : ''}</option>)}
+      </select>
+    </label>
+  );
+  const pager = pages > 1 && (
+    <div role="group" aria-label="Which bars of the pattern are shown" className="flex items-center gap-1 shrink-0">
+      {Array.from({ length: pages }, (_, i) => {
+        const on = pg === i, here = step >= 0 && Math.floor(step / 32) === i;
+        return (
+          <button key={i} onClick={() => setPage(i)} aria-pressed={on} title={`Show bars ${i * 2 + 1} and ${i * 2 + 2} of the pattern`}
+            className={`${props.compact ? 'h-8' : 'h-6'} px-2 rounded text-[11px] font-bold font-mono`}
+            style={{ background: on ? C.raisedHover : 'transparent', color: on ? C.text : C.faint, border: `1px solid ${here ? '#fff' : on ? C.lcd : C.line}` }}>{i * 2 + 1}-{i * 2 + 2}</button>
+        );
+      })}
+    </div>
+  );
+
+  const importMidi = (
+    <label className={`${toolBtn} ${props.compact ? 'h-8' : 'h-6'} cursor-pointer shrink-0`} style={toolStyle} title="Load a drum pattern from MIDI files: one file with drum-map notes, or one file per drum. It replaces the pattern; Undo brings the old one back.">
+      <FileMusic className="w-3.5 h-3.5" aria-hidden="true" /> Import MIDI
+      <input type="file" accept=".mid,.midi,audio/midi" multiple aria-label="Import MIDI into the beat editor" className="sr-only"
+        onChange={e => { if (e.target.files?.length) { props.onImportMidi(Array.from(e.target.files)); setPage(0); } e.target.value = ''; }} />
+    </label>
+  );
 
   const presetSelect = (
     <select value="" onChange={e => { if (e.target.value) props.onLoadPreset(e.target.value); }} aria-label="Load a pattern"
@@ -122,8 +161,9 @@ export function BeatEditor(props: {
     return (
       <div className="p-3 flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {presetSelect}
-          <button onClick={() => { checkpoint(); setPattern(() => emptyPattern()); }} className={`${toolBtn} h-8`} style={toolStyle}>Clear</button>
+          {presetSelect}{importMidi}
+          <button onClick={() => { checkpoint(); setPattern(() => emptyPattern(pb)); }} className={`${toolBtn} h-8`} style={toolStyle}>Clear</button>
+          {lengthPicker}{pager}
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">{props.controls}</div>
         {/* Drum chips: pick one, hear it */}
@@ -150,7 +190,7 @@ export function BeatEditor(props: {
           </label>
           {s?.from === 'yours' && <button onClick={() => props.onResetSound(lane)} aria-label={`Back to the built-in ${LANE_LABEL[lane]}`} className="w-8 h-8 rounded flex items-center justify-center text-[#A99DBF]" style={toolStyle}><RotateCcw className="w-3.5 h-3.5" aria-hidden="true" /></button>}
         </div>
-        {[0, 1].map(bar => (
+        {Array.from({ length: (to - from) / 4 }, (_, i) => from / 4 + i).map(bar => (
           <div key={bar} className="flex flex-col gap-1.5">
             <div className="flex items-center gap-1.5">
               <span className="text-[11px] font-bold text-white w-10">Bar {bar + 1}</span>
@@ -192,19 +232,21 @@ export function BeatEditor(props: {
           <optgroup label="Jersey Club Radio patterns">{MIDI_PATTERNS.map(p => <option key={p.id} value={`midi:${p.id}`}>{p.name} ({p.bpm} BPM)</option>)}</optgroup>
           <optgroup label="Classic kick patterns">{PRESETS.map(pr => <option key={pr.id} value={pr.id}>{pr.name}</option>)}</optgroup>
         </select>
-        <button onClick={() => { checkpoint(); setPattern(() => emptyPattern()); }} className={`${toolBtn} h-6`} style={toolStyle}>Clear steps</button>
+        {importMidi}
+        <button onClick={() => { checkpoint(); setPattern(() => emptyPattern(pb)); }} className={`${toolBtn} h-6`} style={toolStyle}>Clear steps</button>
+        {lengthPicker}{pager}
         <div className="flex items-center gap-3 ml-3">{props.controls}</div>
-        <span className="ml-auto text-[11px] text-[#8F82A8] truncate">Plays wherever the Beat track has clips. Drop a sound on a drum to replace it.</span>
+        <span className="ml-auto text-[11px] text-[#8F82A8] truncate">Repeats wherever the Beat track has clips. Drop a sound on a drum to replace it.</span>
       </div>
 
       {/* Beat ruler with triplet switches for the selected drum */}
       <div className="flex items-end h-7 px-3">
         <div style={{ width: HEAD }} className="shrink-0 pb-1 text-[10px] text-[#8F82A8]">Triplets for <span className="font-bold" style={{ color: LANE_COLOR[selected] }}>{LANE_LABEL[selected]}</span></div>
         <div className="grid flex-1 gap-[3px] text-[10px] font-mono text-[#8F82A8]" style={grid}>
-          {Array.from({ length: BEATS }, (_, b) => {
+          {Array.from({ length: to - from }, (_, i) => from + i).map(b => {
             const on = !!tripOf(pattern, selected, b);
             return (
-              <div key={b} className="flex items-center gap-1.5" style={{ gridColumn: 'span 4', marginLeft: b === 4 ? 8 : 0, borderLeft: `1px solid ${C.line}` }}>
+              <div key={b} className="flex items-center gap-1.5" style={{ gridColumn: 'span 4', marginLeft: b - from === 4 ? 8 : 0, borderLeft: `1px solid ${C.line}` }}>
                 <span className="pl-0.5" aria-hidden="true" style={{ color: b % 4 === 0 ? C.text : undefined }}>{b % 4 === 0 ? b / 4 + 1 : `${Math.floor(b / 4) + 1}.${(b % 4) + 1}`}</span>
                 <button onClick={() => toggleBeat(selected, b)} aria-pressed={on} aria-label={`${LANE_LABEL[selected]} beat ${b + 1} triplets`}
                   title={on ? 'Back to four 16ths' : 'Split this beat into three triplets'} className="h-4 px-1 rounded text-[9px] font-bold leading-none"
@@ -234,7 +276,7 @@ export function BeatEditor(props: {
                   className="flex-1 min-w-0 h-7 px-2 rounded text-left"
                   style={{ background: selected === lane ? C.raisedHover : C.raised, border: `1px solid ${selected === lane ? LANE_COLOR[lane] : C.line}` }}
                   title={`${LANE_LABEL[lane]}${s ? `: ${s.name}` : ''}. Click to hear it and edit its velocity and triplets.`}>
-                  <span className="block text-[11px] font-bold leading-tight truncate" style={{ color: LANE_COLOR[lane] }}>{LANE_LABEL[lane]}</span>
+                  <span className="block text-[11px] font-bold leading-tight truncate" style={{ color: LANE_TEXT[lane] ?? LANE_COLOR[lane] }}>{LANE_LABEL[lane]}</span>
                   <span className="block text-[10px] leading-tight text-[#8F82A8] truncate">{s ? (s.from === 'yours' ? s.name : 'Kit sample') : silent ? 'Empty: load a sound' : 'Built-in synth'}</span>
                 </button>
                 <label className="w-6 h-6 shrink-0 rounded flex items-center justify-center text-[#A99DBF] hover:text-white cursor-pointer" style={toolStyle} title={`Load your own ${LANE_LABEL[lane].toLowerCase()} sound`}>

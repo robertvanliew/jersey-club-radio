@@ -18,7 +18,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { // 404s: the drum kit files are not in the repo yet. Permissions-policy notices come from third-party embeds.
-  if (m.type() === 'error' && !/404|Failed to load resource|Permissions policy violation/.test(m.text())) errors.push(m.text()); });
+  if (m.type() === 'error' && !/404|Failed to load resource|Permissions policy violation|ipapi.co/.test(m.text())) errors.push(m.text()); });
 
 try {
   await page.goto(args.url, { waitUntil: 'networkidle' });

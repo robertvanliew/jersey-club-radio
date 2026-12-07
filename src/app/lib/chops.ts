@@ -8,7 +8,22 @@ export const PAD_KEYS = ['1', '2', '3', '4', 'q', 'w', 'e', 'r', 'a', 's', 'd', 
 export const PAD_COLORS = ['#FF0080', '#FF4FA3', '#C77DFF', '#9D6BFF', '#7B6FFF', '#5AA9FF', '#3ED6E6', '#3EE6B0',
   '#7DFF8A', '#D8FF5A', '#FFE14D', '#FFB020', '#FF7A3D', '#FF5A5A', '#FF3D8B', '#E05AFF'];
 
-export type Pad = { semis: number; gain: number; rev: boolean };
+/** atk and rel: seconds to fade in and to fade out. Missing means a few milliseconds, just enough not to click. */
+export type Pad = { semis: number; gain: number; rev: boolean; atk?: number; rel?: number };
+/** The longest attack and release, in seconds */
+export const PAD_ATK = 1, PAD_REL = 2;
+/**
+ * A pad's volume over time, in seconds from where it starts: up to `top` by `up`, held, then down to
+ * nothing between `down` and `end`. `len` is how long the slice lasts and `play` how long the pad is
+ * held (the whole slice, or one repeat of a stutter). A slice played whole fades out over its last
+ * `rel` seconds; a stutter rings on for `rel` after each repeat, as far as the slice has sound.
+ */
+export function padEnv(pad: Pick<Pad, 'gain' | 'atk' | 'rel'>, len: number, play: number) {
+  const atk = Math.max(0.003, Math.min(PAD_ATK, pad.atk ?? 0)), fade = Math.max(0.008, Math.min(PAD_REL, pad.rel ?? 0));
+  const end = Math.min(len, play - 0.008 + fade), down = Math.max(0.004, end - fade);
+  // a pad let go before its attack is over never reaches full level
+  return { top: pad.gain * Math.min(1, down / atk), up: Math.min(atk, down), down, end: Math.max(end, down + 0.004) };
+}
 /** A chop kit: which track it slices, where each slice starts (seconds), and per-pad settings.
  *  A slice runs to the next mark, or to `end` for the last one. */
 export type ChopKit = {
@@ -98,7 +113,24 @@ export function starterChops(pads: number): ChopStep[] {
 }
 
 /** The step under a position in bars from a chop clip's start (for recording pads live) */
-export const stepAt = (barsIn: number) => ((Math.round((((barsIn % 2) + 2) % 2) * 16) % CHOP_STEPS) + CHOP_STEPS) % CHOP_STEPS;
+export const stepAt = (barsIn: number, q = 1) => (((Math.round(((((barsIn % 2) + 2) % 2) * 16) / q) * q) % CHOP_STEPS) + CHOP_STEPS) % CHOP_STEPS;
+/** The grids pads can be recorded and quantized to, in 16th steps */
+export const PAD_SNAPS: [number, string][] = [[1, '1/16'], [2, '1/8'], [4, '1/4']];
+/**
+ * Move every step onto a coarser grid (q 16ths apart). Steps already on it stay; the others go to the
+ * nearest grid step, and one that lands on a step already taken is dropped (`lost`).
+ */
+export function quantizeSteps(steps: ChopStep[], q: number): { steps: ChopStep[]; moved: number; lost: number } {
+  const out: ChopStep[] = Array.from({ length: CHOP_STEPS }, () => null);
+  let moved = 0, lost = 0;
+  steps.forEach((x, i) => { if (x && i < CHOP_STEPS && i % q === 0) out[i] = x; });
+  steps.forEach((x, i) => {
+    if (!x || i >= CHOP_STEPS || i % q === 0) return;
+    const to = (Math.round(i / q) * q) % CHOP_STEPS;
+    if (out[to]) lost++; else { out[to] = x; moved++; }
+  });
+  return { steps: out, moved, lost };
+}
 
 /** Where to chop by default: from the first real sound, 4 bars at the sample's tempo (or 8 seconds) */
 export function defaultWindow(d: Float32Array, sr: number, duration: number, bpm: number) {

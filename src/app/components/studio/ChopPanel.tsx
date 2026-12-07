@@ -1,14 +1,19 @@
 // The Chops tab: a sample sliced onto 16 pads, a zoomed view where the slice points can be dragged,
 // and a 2-bar chop pattern with stutters. Pads play from the keyboard (1-4, Q-R, A-F, Z-V).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Scissors, Upload, Circle, Wand2, Trash2, FlipHorizontal2 } from 'lucide-react';
-import { C, Knob, Toggle, clamp, toolBtn, toolStyle } from './ui';
+import { Scissors, Upload, Circle, Wand2, Trash2, FlipHorizontal2, Grid2x2Check } from 'lucide-react';
+import { C, Toggle, clamp, toolBtn, toolStyle } from './ui';
+import { Dial } from './EqPanel';
 import {
-  PADS, PAD_KEYS, PAD_COLORS, CHOP_STEPS, sliceOf, windowPeaks, defaultWindow, newPad, starterChops, emptyChops,
+  PADS, PAD_KEYS, PAD_COLORS, PAD_ATK, PAD_REL, PAD_SNAPS, CHOP_STEPS, sliceOf, windowPeaks, defaultWindow, newPad, starterChops, emptyChops, quantizeSteps,
   type ChopKit, type ChopStep, type ChopMode, type Pad,
 } from '../../lib/chops';
 import { NOTE_NAMES, camelot, keyLabel } from '../../lib/key';
 
+// Attack and release knobs: most of the travel is on the short times, where the ear hears the difference
+const fadeKnob = (max: number) => ({ to: (x: number) => max * x ** 3, from: (s: number) => Math.cbrt(clamp(s / max, 0, 1)) });
+const ATK_KNOB = fadeKnob(PAD_ATK), REL_KNOB = fadeKnob(PAD_REL);
+const fadeText = (s: number) => (s < 0.0005 ? 'off' : s < 1 ? `${Math.round(s * 1000)} ms` : `${s.toFixed(2)} s`);
 const MODES: [ChopMode, string][] = [['transients', 'By word'], ['1/8', 'Every 8th'], ['1/4', 'Every beat'], ['1/16', 'Every 16th']];
 const WINDOWS = [1, 2, 4, 8];
 
@@ -30,11 +35,15 @@ export function ChopPanel(p: {
   sources: { id: string; name: string; bpm: number; buffer: AudioBuffer }[];
   steps: ChopStep[]; setSteps: (fn: (s: ChopStep[]) => ChopStep[]) => void; checkpoint: () => void; step: number;
   selected: number; setSelected: (i: number) => void; padRec: boolean; setPadRec: (v: boolean) => void; playing: boolean;
+  /** The grid pads are recorded and quantized to, in 16th steps */
+  snap: number; setSnap: (q: number) => void;
   registerPad: (i: number, el: HTMLElement | null) => void; onPad: (i: number) => void;
   onChop: (srcId: string, mode: ChopMode, count: number, win: { from: number; to: number }) => void;
   setKit: (fn: (k: ChopKit) => ChopKit) => void; onDropFiles: (files: File[]) => void; onHint: (t: string) => void;
   /** Phones: pads on top, everything stacked, the pattern in two rows */
   compact?: boolean;
+  /** The track highlighted in the song: the sampler shows that one, so the two stay in sync */
+  focusId?: string | null;
 }) {
   const { kit, buffer, steps } = p;
   const [srcId, setSrcId] = useState(kit?.srcId ?? p.sources[0]?.id ?? '');
@@ -44,15 +53,19 @@ export function ChopPanel(p: {
   const [drop, setDrop] = useState(false);
   const [stutter, setStutter] = useState(false); // touch: taps on a filled step cycle its stutter
   const src = p.sources.find(s => s.id === srcId) ?? null;
-  const shown = kit && buffer ? { buf: buffer, bpm: p.srcBpm } : src ? { buf: src.buffer, bpm: src.bpm } : null;
+  // The slice view shows the pads' own slices only while their sample is the one on screen; for any
+  // other track it shows that track, ready to chop
+  const view = kit && buffer && kit.srcId === srcId ? kit : null;
+  const shown = view && buffer ? { buf: buffer, bpm: p.srcBpm } : src ? { buf: src.buffer, bpm: src.bpm } : null;
   const data = useMemo(() => shown?.buf.getChannelData(0) ?? null, [shown?.buf]);
   useEffect(() => { if (kit) setSrcId(kit.srcId); }, [kit?.srcId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (p.focusId && p.sources.some(s => s.id === p.focusId)) setSrcId(p.focusId); }, [p.focusId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!p.sources.some(s => s.id === srcId) && p.sources[0]) setSrcId(p.sources[0].id); }, [p.sources, srcId]);
 
   // The window being chopped: the kit's own range, or a default from the first sound
   const [win, setWin] = useState<{ from: number; to: number } | null>(null);
   useEffect(() => {
-    if (kit) { setWin({ from: kit.marks[0] ?? 0, to: kit.end }); return; }
+    if (view) { setWin({ from: view.marks[0] ?? 0, to: view.end }); return; }
     if (shown && data) setWin(defaultWindow(data, shown.buf.sampleRate, shown.buf.duration, shown.bpm));
   }, [kit?.srcId, kit?.end, srcId]); // eslint-disable-line react-hooks/exhaustive-deps
   const winLen = (bars: number) => (shown?.bpm ? (60 / shown.bpm) * 4 * bars : bars * 2);
@@ -77,7 +90,7 @@ export function ChopPanel(p: {
   };
   const timeAt = (x: number) => { const r = detRef.current!.getBoundingClientRect(); return win!.from + clamp((x - r.left) / r.width, 0, 1) * (win!.to - win!.from); };
   const markDown = (i: number, e: React.PointerEvent) => {
-    if (!kit) return;
+    if (!kit || !view) return;
     e.preventDefault(); e.stopPropagation(); p.setSelected(i);
     follow(m => {
       const t = timeAt(m.clientX);
@@ -88,12 +101,12 @@ export function ChopPanel(p: {
     }, () => p.onHint(`Pad ${i + 1} now starts at ${kit.marks[i].toFixed(3)} s. Double-click a slice point to remove it.`));
   };
   const detDown = (e: React.PointerEvent) => {
-    if (!kit || !win) return;
+    if (!kit || !view || !win) return;
     const t = timeAt(e.clientX), i = kit.marks.findIndex((m, k) => t >= m && t < (kit.marks[k + 1] ?? kit.end));
     if (i >= 0) { p.onPad(i); p.setSelected(i); }
   };
   const addMark = (e: React.MouseEvent) => {
-    if (!kit || !win) return;
+    if (!kit || !view || !win) return;
     if (kit.marks.length >= PADS) { p.onHint('All 16 pads are in use. Double-click a slice point to free one.'); return; }
     const t = +timeAt(e.clientX).toFixed(4);
     if (t <= kit.marks[0] || t >= kit.end) return;
@@ -132,7 +145,7 @@ export function ChopPanel(p: {
         }}>
         {live && minis[i] && <div className="absolute inset-x-1.5 top-5 bottom-5 opacity-80"><Peaks peaks={minis[i]} color={col} /></div>}
         <span className="absolute top-1 left-1.5 text-[10px] font-bold font-mono" style={{ color: live ? col : C.faint }}>{i + 1}</span>
-        <span className="absolute bottom-1 right-1.5 text-[9px] font-mono uppercase" style={{ color: live ? '#ECE6F7AA' : '#5A4F70' }}>{PAD_KEYS[i]}</span>
+        <span className="absolute bottom-1 right-1.5 text-[10px] font-mono" style={{ color: live ? '#ECE6F7CC' : '#7A6F90' }}>{PAD_KEYS[i].toUpperCase()}</span>
         {live && kit.pads[i]?.rev && <span className="absolute top-1 right-1.5 text-[9px] font-bold" style={{ color: col }}>rev</span>}
         <span ref={el => p.registerPad(i, el)} aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(circle at 50% 55%, ${col}, ${col}55 60%, transparent 80%)`, opacity: 0 }} />
       </button>
@@ -149,6 +162,14 @@ export function ChopPanel(p: {
 
   const sel: Pad = kit?.pads[p.selected] ?? newPad();
   const setPad = (patch: Partial<Pad>) => p.setKit(k => { const pads = [...k.pads]; while (pads.length <= p.selected) pads.push(newPad()); pads[p.selected] = { ...pads[p.selected], ...patch }; return { ...k, pads }; });
+  const snapName = PAD_SNAPS.find(([q]) => q === p.snap)?.[1] ?? '1/16';
+  const quantizePattern = () => {
+    const q = quantizeSteps(p.steps, p.snap);
+    if (!p.steps.some(Boolean)) { p.onHint('The chop pattern is empty: there is nothing to quantize yet.'); return; }
+    if (!q.moved && !q.lost) { p.onHint(`Every chop is already on the ${snapName} grid. (The pattern itself is a 1/16 grid: pick 1/8 or 1/4 to tighten it further.)`); return; }
+    p.checkpoint(); p.setSteps(() => q.steps);
+    p.onHint(`${q.moved} ${q.moved === 1 ? 'chop' : 'chops'} moved onto the ${snapName} grid${q.lost ? `, and ${q.lost} that landed on a step already taken ${q.lost === 1 ? 'was' : 'were'} dropped` : ''}. Undo puts the pattern back.`);
+  };
   const field = 'h-7 px-2 rounded text-xs text-white';
   const fieldStyle = { background: C.well, border: `1px solid ${C.line}` };
   const chop = () => {
@@ -158,7 +179,7 @@ export function ChopPanel(p: {
 
   return (
     <div data-chops="" tabIndex={0} onKeyDown={onKey} className={`${p.compact ? 'p-3 flex flex-col gap-3' : 'h-full p-3 grid gap-4'} outline-none focus-visible:ring-1 focus-visible:ring-[#3EE6B0]/40`}
-      style={p.compact ? undefined : { gridTemplateColumns: '248px minmax(0, 1fr) 184px' }}
+      style={p.compact ? undefined : { gridTemplateColumns: '248px minmax(0, 1fr) 252px' }}
       onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDrop(true); } }}
       onDragLeave={e => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setDrop(false); }}
       onDrop={e => { e.preventDefault(); setDrop(false); const f = Array.from(e.dataTransfer.files); if (f.length) p.onDropFiles(f); }}>
@@ -205,12 +226,12 @@ export function ChopPanel(p: {
           {/* Zoomed window with slice points */}
           <div ref={detRef} onPointerDown={detDown} onDoubleClick={addMark} className="relative h-[66px] rounded overflow-hidden cursor-pointer touch-none"
             style={{ background: C.well, border: `1px solid ${C.line}` }} title="Click a slice to hear it. Drag a slice point to move it, double-click to add one, double-click a point to remove it.">
-            {kit && win && kit.marks.map((m, i) => {
-              const a = (m - win.from) / (win.to - win.from), b = ((kit.marks[i + 1] ?? kit.end) - win.from) / (win.to - win.from);
+            {view && win && view.marks.map((m, i) => {
+              const a = (m - win.from) / (win.to - win.from), b = ((view.marks[i + 1] ?? view.end) - win.from) / (win.to - win.from);
               return <div key={`r${i}`} aria-hidden="true" className="absolute top-0 bottom-0" style={{ left: `${a * 100}%`, width: `${Math.max(0, b - a) * 100}%`, background: `${PAD_COLORS[i]}${p.selected === i ? '30' : '14'}` }} />;
             })}
-            <Peaks peaks={detail} color={kit ? '#ECE6F7' : '#8F82A8'} />
-            {kit && win && kit.marks.map((m, i) => (
+            <Peaks peaks={detail} color={view ? '#ECE6F7' : '#8F82A8'} />
+            {view && win && view.marks.map((m, i) => (
               <div key={`m${i}`} onPointerDown={e => markDown(i, e)} onDoubleClick={e => removeMark(i, e)}
                 className="absolute top-0 bottom-0 w-3 -ml-1.5 cursor-ew-resize group" style={{ left: `${((m - win.from) / (win.to - win.from)) * 100}%` }}
                 role="slider" aria-label={`Pad ${i + 1} start`} aria-valuemin={0} aria-valuemax={shown.buf.duration} aria-valuenow={m} tabIndex={-1}>
@@ -218,13 +239,13 @@ export function ChopPanel(p: {
                 <span className="absolute left-1/2 top-0 px-1 text-[9px] font-bold font-mono leading-3 rounded-br" style={{ background: PAD_COLORS[i], color: '#07050C' }}>{i + 1}</span>
               </div>
             ))}
-            {!kit && <span className="absolute inset-0 flex items-center justify-center text-xs text-[#A99DBF] pointer-events-none">Press Chop to slice this window onto the pads</span>}
+            {!view && <span className="absolute inset-0 flex items-center justify-center text-xs text-[#ECE6F7] pointer-events-none text-center px-2" style={{ background: 'rgba(7,5,12,0.45)' }}>Press Chop to slice {src ? src.name : 'this window'} onto the pads{kit ? ` (they hold ${kit.name} now)` : ''}</span>}
           </div>
         </> : (
           <label className={`flex-1 min-h-[110px] rounded-md flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer`} style={{ border: `1px dashed ${drop ? C.lcd : C.line}`, background: drop ? 'rgba(62,230,176,0.06)' : C.well }}>
             <Upload className="w-5 h-5" aria-hidden="true" style={{ color: drop ? C.lcd : C.dim }} />
             <span className="text-sm font-bold text-white">Drop an acapella or any sample</span>
-            <span className="text-xs text-[#A99DBF] max-w-sm">It's added as a track, its tempo is found, and it's chopped onto the pads with a Jersey pattern ready to play.</span>
+            <span className="text-xs text-[#A99DBF] max-w-sm">It’s added as a track, its tempo is found, and it’s chopped onto the pads with a Jersey pattern ready to play.</span>
             <input type="file" accept="audio/*" className="sr-only" onChange={e => { if (e.target.files?.length) p.onDropFiles(Array.from(e.target.files)); e.target.value = ''; }} />
           </label>
         )}
@@ -251,26 +272,42 @@ export function ChopPanel(p: {
             })}
           </div>
         </div>
+        {/* Pattern tools: record pads in, stutter, the grid, quantize, start over */}
+        <div className="flex flex-wrap items-center gap-1.5" data-chop-tools="">
+          <Toggle on={p.padRec} onClick={() => p.setPadRec(!p.padRec)} label="Record pads into the pattern while playing" color="#FF3355" title={`While the song plays, pads you hit are written into the pattern, on the nearest ${snapName} step`}>
+            <Circle className="w-2.5 h-2.5" aria-hidden="true" fill={p.padRec ? 'currentColor' : 'none'} />Rec pads
+          </Toggle>
+          <Toggle on={stutter} onClick={() => setStutter(x => !x)} label="Stutter: tapping a filled step repeats it 2, 3 or 4 times" color={C.amber} title="While on, tapping a filled step cycles its stutter (same as right-click)">Stutter</Toggle>
+          <select value={p.snap} onChange={e => p.setSnap(Number(e.target.value))} aria-label="Pad grid" title="Grid: where recorded pads land, and where Quantize moves the pattern to" className={`${field} px-1 ml-1`} style={fieldStyle}>
+            {PAD_SNAPS.map(([q, l]) => <option key={q} value={q}>{l} grid</option>)}
+          </select>
+          <button disabled={!kit} onClick={quantizePattern} className={`${toolBtn} h-7`} style={toolStyle} aria-label={`Quantize the chop pattern to ${snapName}`} title={`Move every chop in the pattern onto the ${snapName} grid`}><Grid2x2Check className="w-3.5 h-3.5" aria-hidden="true" /> Quantize</button>
+          <button disabled={!kit} onClick={() => { p.checkpoint(); p.setSteps(() => starterChops(kit?.marks.length ?? PADS)); p.onHint('Starter Jersey chop pattern loaded.'); }} className={`${toolBtn} h-7 ml-auto`} style={toolStyle} aria-label="Starter pattern" title="Load a starter Jersey chop pattern"><Wand2 className="w-3.5 h-3.5" aria-hidden="true" /> Starter</button>
+          <button disabled={!kit} onClick={() => { p.checkpoint(); p.setSteps(() => emptyChops()); }} className={`${toolBtn} h-7`} style={toolStyle} aria-label="Clear pattern" title="Empty the chop pattern"><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Clear</button>
+        </div>
         <p className="text-[11px] text-[#8F82A8]">{p.compact ? 'Tap a step to place the selected pad, tap again to clear. Use Stutter to repeat a step 2, 3 or 4 times.' : 'Click a step to place the selected pad, click again to clear. Right-click a step to stutter it 2, 3 or 4 times. Click the panel, then play pads with 1–4, Q–R, A–F, Z–V.'}</p>
       </div>
 
       {/* Selected pad */}
-      <div className="flex flex-col gap-2 min-w-0 rounded-md p-2.5" style={{ background: C.panel, border: `1px solid ${C.line}` }}>
+      <div className="flex flex-col gap-2 min-w-0 rounded-md p-2.5 self-start w-full" data-pad-box="" style={{ background: C.panel, border: `1px solid ${C.line}` }}>
         <div className="flex items-center gap-2">
           <span className="w-6 h-6 rounded text-xs font-bold font-mono flex items-center justify-center" style={{ background: PAD_COLORS[p.selected], color: '#07050C' }}>{p.selected + 1}</span>
           <span className="text-xs font-bold text-white">Pad {p.selected + 1}</span>
           {kit && p.selected < kit.marks.length && <span className="ml-auto text-[10px] font-mono text-[#8F82A8]">{((sliceOf(kit, p.selected).end - sliceOf(kit, p.selected).start) * 1000).toFixed(0)} ms</span>}
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="text-[11px] text-[#A99DBF] w-10">Pitch</span>
+          <span className="text-[11px] text-[#A99DBF] w-9">Pitch</span>
           <button disabled={!kit} onClick={() => setPad({ semis: clamp(sel.semis - 1, -12, 12) })} className="h-7 w-7 rounded text-sm hover:text-white disabled:opacity-40" style={toolStyle} aria-label="Pad pitch down a semitone">−</button>
           <span className="w-9 text-center font-mono text-sm tabular-nums" style={{ color: C.lcd }}>{sel.semis > 0 ? `+${sel.semis}` : sel.semis}</span>
           <button disabled={!kit} onClick={() => setPad({ semis: clamp(sel.semis + 1, -12, 12) })} className="h-7 w-7 rounded text-sm hover:text-white disabled:opacity-40" style={toolStyle} aria-label="Pad pitch up a semitone">+</button>
+          <div className="ml-auto"><Toggle on={sel.rev} onClick={() => kit && setPad({ rev: !sel.rev })} label="Play this pad backwards" title="Reverse: plays the slice backwards"><FlipHorizontal2 className="w-3 h-3" aria-hidden="true" />Rev</Toggle></div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] text-[#A99DBF] w-10">Level</span>
-          <Knob size={26} value={sel.gain} min={0} max={1.5} reset={1} onChange={v => kit && setPad({ gain: v })} label={`Pad ${p.selected + 1} level`} color={PAD_COLORS[p.selected]} format={v => `${Math.round(v * 100)}%`} onHint={p.onHint} />
-          <Toggle on={sel.rev} onClick={() => kit && setPad({ rev: !sel.rev })} label="Play this pad backwards" title="Reverse: plays the slice backwards"><FlipHorizontal2 className="w-3 h-3" aria-hidden="true" />Rev</Toggle>
+        <div className="flex items-start gap-1.5" data-pad-shape="">
+          <Dial name="Level" text={`${Math.round(sel.gain * 100)}%`} value={sel.gain} min={0} max={1.5} reset={1} onChange={v => kit && setPad({ gain: v })} label={`Pad ${p.selected + 1} level`} color={PAD_COLORS[p.selected]} format={v => `${Math.round(v * 100)}%`} onHint={p.onHint} />
+          <Dial name="Attack" text={fadeText(sel.atk ?? 0)} value={ATK_KNOB.from(sel.atk ?? 0)} min={0} max={1} reset={0} onChange={v => kit && setPad({ atk: ATK_KNOB.to(v) })} label={`Pad ${p.selected + 1} attack`} color={C.lcd} format={v => `${fadeText(ATK_KNOB.to(v))}: how long the chop takes to fade in`} onHint={p.onHint} />
+          <Dial name="Release" text={fadeText(sel.rel ?? 0)} value={REL_KNOB.from(sel.rel ?? 0)} min={0} max={1} reset={0} onChange={v => kit && setPad({ rel: REL_KNOB.to(v) })} label={`Pad ${p.selected + 1} release`} color="#8FA8FF" format={v => `${fadeText(REL_KNOB.to(v))}: how long the chop takes to fade out`} onHint={p.onHint} />
+          <button disabled={!kit} onClick={() => { p.setKit(k => ({ ...k, pads: k.marks.map((_, i) => ({ ...(k.pads[i] ?? newPad()), atk: sel.atk ?? 0, rel: sel.rel ?? 0 })) })); p.onHint(`Every pad now has pad ${p.selected + 1}’s attack and release.`); }}
+            className="ml-auto h-7 px-2 rounded text-[11px] font-semibold whitespace-nowrap hover:text-white disabled:opacity-40 active:translate-y-px" style={{ ...toolStyle, color: C.dim }} aria-label={`Give every pad the attack and release of pad ${p.selected + 1}`} title="Copy this pad’s attack and release to every pad">To all</button>
         </div>
         {kit && <div className="flex flex-wrap items-center gap-1.5">
           <label className="text-[11px] text-[#A99DBF] flex items-center gap-1.5">Key
@@ -285,18 +322,8 @@ export function ChopPanel(p: {
           </label>
           {kit.root != null && kit.minor != null && <span className="font-mono text-xs font-bold" style={{ color: C.lcd }}>{camelot(kit.root, kit.minor)}</span>}
           <Toggle on={kit.followKey !== false} onClick={() => p.setKit(k => ({ ...k, followKey: k.followKey === false }))} label="Pads follow the project key" title="Transpose every pad to the project key (needs a key here and a project key)">Follow key</Toggle>
+          <Toggle on={kit.mono} onClick={() => p.setKit(k => ({ ...k, mono: !k.mono }))} label="One chop at a time" title="Each chop cuts off the last one, like a classic sampler">Choke</Toggle>
         </div>}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {kit && <Toggle on={kit.mono} onClick={() => p.setKit(k => ({ ...k, mono: !k.mono }))} label="One chop at a time" title="Each chop cuts off the last one, like a classic sampler">Choke</Toggle>}
-          <Toggle on={p.padRec} onClick={() => p.setPadRec(!p.padRec)} label="Record pads into the pattern while playing" color="#FF3355" title="While the song plays, pads you hit are written into the pattern, snapped to the nearest 16th">
-            <Circle className="w-2.5 h-2.5" aria-hidden="true" fill={p.padRec ? 'currentColor' : 'none'} />Rec pads
-          </Toggle>
-          <Toggle on={stutter} onClick={() => setStutter(x => !x)} label="Stutter: tapping a filled step repeats it 2, 3 or 4 times" color={C.amber} title="While on, tapping a filled step cycles its stutter (same as right-click)">Stutter</Toggle>
-        </div>
-        <div className="mt-auto flex flex-col gap-1.5">
-          <button disabled={!kit} onClick={() => { p.checkpoint(); p.setSteps(() => starterChops(kit?.marks.length ?? PADS)); p.onHint('Starter Jersey chop pattern loaded.'); }} className={`${toolBtn} h-7 justify-center`} style={toolStyle}><Wand2 className="w-3.5 h-3.5" aria-hidden="true" /> Starter pattern</button>
-          <button disabled={!kit} onClick={() => { p.checkpoint(); p.setSteps(() => emptyChops()); }} className={`${toolBtn} h-7 justify-center`} style={toolStyle}><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Clear pattern</button>
-        </div>
       </div>
     </div>
   );

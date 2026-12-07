@@ -22,13 +22,34 @@ export const MIDI_NOTES: Record<Lane, number> = { kick: 36, clap: 39, snare: 38,
 
 export const DEFAULT_VEL = 100, ACCENT_VEL = 127, GHOST_VEL = 45;
 
-export const emptyPattern = (): Pattern => Object.fromEntries(LANES.map(l => [l, Array(STEPS).fill(0)])) as Pattern;
+/** Pattern lengths on offer. A pattern holds 16 steps per bar; a new one is 2 bars. */
+export const PATTERN_BARS = [1, 2, 4, 8] as const;
+export const emptyPattern = (bars = 2): Pattern => Object.fromEntries(LANES.map(l => [l, Array(bars * 16).fill(0)])) as Pattern;
+/** How many bars the pattern runs before it repeats */
+export const patternBars = (p: Pattern) => Math.max(1, Math.round((p.kick?.length ?? STEPS) / 16));
 export function clonePattern(p: Pattern): Pattern {
-  const n = Object.fromEntries(LANES.map(l => [l, [...(p[l] ?? Array(STEPS).fill(0))]])) as Pattern;
+  const len = p.kick?.length ?? STEPS;
+  const n = Object.fromEntries(LANES.map(l => [l, Array.from({ length: len }, (_, i) => p[l]?.[i] ?? 0)])) as Pattern;
   const t: NonNullable<Pattern['trip']> = {};
   for (const l of LANES) {
     const beats = p.trip?.[l];
     if (beats && Object.keys(beats).length) t[l] = Object.fromEntries(Object.entries(beats).map(([b, v]) => [b, [...v]]));
+  }
+  if (Object.keys(t).length) n.trip = t;
+  return n;
+}
+
+/**
+ * Make the pattern 1, 2, 4 or 8 bars long. Growing repeats what is there, so the new bars start
+ * as a copy you can change for variety; shrinking keeps the first bars. The song's length is
+ * not touched: the pattern just repeats under every Beat clip.
+ */
+export function resizePattern(p: Pattern, bars: number): Pattern {
+  const from = patternBars(p), src = clonePattern(p), steps = bars * 16;
+  const n = Object.fromEntries(LANES.map(l => [l, Array.from({ length: steps }, (_, i) => src[l][i % (from * 16)])])) as Pattern;
+  const t: NonNullable<Pattern['trip']> = {};
+  for (const l of LANES) for (const [b, cells] of Object.entries(src.trip?.[l] ?? {})) {
+    for (let at = +b; at < bars * 4; at += from * 4) (t[l] ??= {})[at] = [...cells];
   }
   if (Object.keys(t).length) n.trip = t;
   return n;
@@ -82,16 +103,17 @@ export function rng(seed: number) {
 }
 
 /**
- * Every hit in one 2-bar loop, in 16th-note units from the loop start.
+ * Every hit in one pass of the pattern (2 bars unless it was resized), in 16th-note units from its start.
  * swing: 50 (straight) to 75 (hard shuffle), MPC-style: offbeat 16ths move later.
  * humanize: 0..1, random velocity (±12) and timing (±6 ms) drift.
- * roll: replace the last beat's kicks with six rising 16th-note-triplet kicks.
+ * roll: replace the pattern's last beat of kicks with six rising 16th-note-triplet kicks.
  */
 export function events(p: Pattern, opts: { swing?: number; humanize?: number; roll?: boolean; seed?: number } = {}): Hit[] {
   const swing = Math.min(75, Math.max(50, opts.swing ?? 50));
   const shift = (swing - 50) / 50; // in steps, applied to odd 16ths
   const hum = Math.min(1, Math.max(0, opts.humanize ?? 0));
   const rand = rng(opts.seed ?? 1);
+  const len = p.kick.length, lastBeat = len / 4 - 1; // the roll sits on the pattern's last beat
   const out: Hit[] = [];
   const hit = (lane: Lane, at: number, v: number) => {
     const dv = hum ? (rand() * 2 - 1) * 12 * hum : 0;
@@ -102,16 +124,16 @@ export function events(p: Pattern, opts: { swing?: number; humanize?: number; ro
     const trips = p.trip?.[lane];
     p[lane].forEach((v, i) => {
       if (!v || trips?.[Math.floor(i / 4)]) return;
-      if (opts.roll && lane === 'kick' && i >= 28) return;
+      if (opts.roll && lane === 'kick' && i >= len - 4) return;
       hit(lane, i + (i % 2 ? shift : 0), v);
     });
     // Triplets keep their own spacing; swing only moves straight 16ths
     if (trips) for (const [b, cells] of Object.entries(trips)) cells.forEach((v, k) => {
-      if (!v || (opts.roll && lane === 'kick' && +b >= 7)) return;
+      if (!v || (opts.roll && lane === 'kick' && +b >= lastBeat)) return;
       hit(lane, +b * 4 + k * TRIP, v);
     });
   }
-  if (opts.roll) for (let k = 0; k < 6; k++) out.push({ lane: 'kick', at: 28 + k * (4 / 6), vel: 70 + k * 10, jitter: 0 });
+  if (opts.roll) for (let k = 0; k < 6; k++) out.push({ lane: 'kick', at: len - 4 + k * (4 / 6), vel: 70 + k * 10, jitter: 0 });
   return out.sort((a, b) => a.at - b.at);
 }
 
@@ -282,7 +304,7 @@ export function toMidi(p: Pattern, bpm: number, opts: { loops?: number; swing?: 
   const loops = opts.loops ?? 4, tick16 = PPQ / 4;
   const msgs: { t: number; d: number[] }[] = [];
   for (let l = 0; l < loops; l++) for (const e of events(p, { swing: opts.swing, roll: opts.roll })) {
-    const t = Math.round((l * STEPS + e.at) * tick16), note = MIDI_NOTES[e.lane];
+    const t = Math.round((l * p.kick.length + e.at) * tick16), note = MIDI_NOTES[e.lane];
     msgs.push({ t, d: [0x99, note, e.vel] }, { t: t + tick16 / 2, d: [0x89, note, 0] });
   }
   msgs.sort((a, b) => a.t - b.t || (a.d[0] === 0x89 ? -1 : 1));
@@ -301,7 +323,7 @@ export function toMidi(p: Pattern, bpm: number, opts: { loops?: number; swing?: 
 
 // ── MIDI import ──────────────────────────────────────────────────────────────
 
-export type MidiNote = { at: number; note: number; vel: number }; // at: 16th notes from the start
+export type MidiNote = { at: number; note: number; vel: number; len?: number }; // at and len: 16th notes; len is missing when the file never ends the note
 
 /** Read the note-ons and first tempo of a standard MIDI file (format 0 or 1) */
 export function parseMidi(b: Uint8Array): { notes: MidiNote[]; bpm: number | null } {
@@ -315,6 +337,7 @@ export function parseMidi(b: Uint8Array): { notes: MidiNote[]; bpm: number | nul
   while (i + 8 <= b.length && str(i) === 'MTrk') {
     const end = i + 8 + u32(i + 4);
     let j = i + 8, t = 0, run = 0;
+    const open = new Map<number, MidiNote[]>(); // notes still held, by channel and pitch
     const vlq = () => { let v = 0, c; do { c = b[j++]; v = (v << 7) | (c & 0x7f); } while (c & 0x80 && j < end); return v; };
     while (j < end) {
       t += vlq();
@@ -328,7 +351,14 @@ export function parseMidi(b: Uint8Array): { notes: MidiNote[]; bpm: number | nul
       else {
         run = st;
         const hi = st & 0xf0;
-        if (hi === 0x90 && b[j + 1] > 0) notes.push({ at: (t / div) * 4, note: b[j], vel: b[j + 1] });
+        const id = ((st & 0x0f) << 7) | b[j];
+        if (hi === 0x90 && b[j + 1] > 0) {
+          const x: MidiNote = { at: (t / div) * 4, note: b[j], vel: b[j + 1] };
+          notes.push(x); open.set(id, [...(open.get(id) ?? []), x]);
+        } else if (hi === 0x80 || hi === 0x90) {
+          const x = open.get(id)?.shift();
+          if (x) x.len = (t / div) * 4 - x.at;
+        }
         j += hi === 0xc0 || hi === 0xd0 ? 1 : 2;
       }
     }
@@ -351,24 +381,28 @@ export function laneFor(fileName: string, note: number): Lane {
 /**
  * Build a pattern from one or more MIDI files (one per drum, or one with GM drum notes).
  * Notes on the 16th grid land on steps; notes on 16th-note triplets turn that beat of that
- * lane into triplets. The first two bars are used; longer files report their full length.
+ * lane into triplets. The pattern is as long as the file needs (2, 4 or 8 bars); a file that only
+ * plays the same bars again comes in as one pass of them. `bars` is the file's own length, and
+ * anything past 8 bars is left out.
  */
 export function fromMidi(files: { name: string; bytes: Uint8Array }[]): { pattern: Pattern; bpm: number | null; bars: number } {
-  const p = emptyPattern();
   let bpm: number | null = null, last = 0;
+  const parsed = files.map(f => ({ name: f.name, m: parseMidi(f.bytes) }));
+  for (const { m } of parsed) { bpm ??= m.bpm; for (const n of m.notes) last = Math.max(last, n.at); }
+  const bars = Math.max(1, Math.ceil((last + 0.01) / 16));
+  let size = [2, 4, 8].find(b => b >= bars) ?? 8;
+  const steps = size * 16, p = emptyPattern(size);
   const tripHits: { lane: Lane; beat: number; k: number; vel: number }[] = [];
   const straight: { lane: Lane; step: number; vel: number }[] = [];
-  for (const f of files) {
-    const m = parseMidi(f.bytes);
-    bpm ??= m.bpm;
+  for (const f of parsed) {
+    const m = f.m;
     for (const n of m.notes) {
-      last = Math.max(last, n.at);
-      if (n.at >= STEPS - 0.15) continue;
+      if (n.at >= steps - 0.15) continue;
       const lane = laneFor(f.name, n.note), beat = Math.floor((n.at + 0.15) / 4);
       const k = Math.round((n.at - beat * 4) / TRIP);
       const onTrip = k >= 1 && k <= 2 && Math.abs(n.at - (beat * 4 + k * TRIP)) < 0.15;
       if (onTrip) tripHits.push({ lane, beat, k, vel: n.vel });
-      else straight.push({ lane, step: Math.round(n.at) % STEPS, vel: n.vel });
+      else straight.push({ lane, step: Math.round(n.at) % steps, vel: n.vel });
     }
   }
   for (const s of straight) p[s.lane][s.step] = Math.max(p[s.lane][s.step], s.vel);
@@ -377,7 +411,11 @@ export function fromMidi(files: { name: string; bytes: Uint8Array }[]): { patter
     if (!tripOf(out, h.lane, h.beat)) out = toggleTrip(out, h.lane, h.beat);
     out = setTrip(out, h.lane, h.beat, h.k, Math.max(tripOf(out, h.lane, h.beat)![h.k], h.vel));
   }
-  return { pattern: out, bpm, bars: Math.max(1, Math.ceil((last + 0.01) / 16)) };
+  const repeats = (q: Pattern, half: number) => LANES.every(l =>
+    q[l].slice(0, half).every((v, i) => v === q[l][half + i])
+    && Array.from({ length: half / 4 }, (_, b) => b).every(b => JSON.stringify(tripOf(q, l, b) ?? null) === JSON.stringify(tripOf(q, l, b + half / 4) ?? null)));
+  while (size > 2 && repeats(out, size * 8)) out = resizePattern(out, (size /= 2));
+  return { pattern: out, bpm, bars };
 }
 
 // ── Time-stretch (tempo change without pitch change) ─────────────────────────
@@ -428,11 +466,14 @@ export function stretch(ch: Float32Array[], speed: number, sampleRate: number): 
 
 export const LOOP_URL = '/sounds/jersey-club-loops';
 export const MIDI_URL = '/sounds/jersey-club-midi';
-export type LibLoop = { id: string; kit: string; name: string; url: string; bpm: number; bars: number };
+/** root and minor are set on stems that carry notes, so they can follow the project key; drums have none */
+export type LibLoop = { id: string; kit: string; name: string; url: string; bpm: number; bars: number; root?: number; minor?: boolean };
 const HARBOR = ['808', 'accent', 'bell', 'crash', 'hi-hat', 'percussion', 'piano', 'reload', 'texture'];
+/** Harbor Static is in F minor (4A). These stems play notes; the rest are drums and noise. */
+const HARBOR_PITCHED = ['808', 'accent', 'bell', 'piano', 'texture'];
 const title = (s: string) => s.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).replace(/^Hi Hat$/, 'Hi-hat');
 /** Loop stems: each is 4 bars at its tempo, so they line up from bar 1 */
-export const LOOPS: LibLoop[] = HARBOR.map(s => ({ id: `harbor-static-${s}`, kit: 'Harbor Static', name: title(s), url: `${LOOP_URL}/jcr-harbor-static-140bpm-${s}.wav`, bpm: 140, bars: 4 }));
+export const LOOPS: LibLoop[] = HARBOR.map(s => ({ id: `harbor-static-${s}`, kit: 'Harbor Static', name: title(s), url: `${LOOP_URL}/jcr-harbor-static-140bpm-${s}.wav`, bpm: 140, bars: 4, ...(HARBOR_PITCHED.includes(s) ? { root: 5, minor: true } : {}) }));
 export type LibPattern = { id: string; name: string; bpm: number; note: string; files: string[] };
 /** Drum patterns as MIDI, one file per drum */
 export const MIDI_PATTERNS: LibPattern[] = [
@@ -442,11 +483,114 @@ export const MIDI_PATTERNS: LibPattern[] = [
 
 // ── Arrangement: tracks hold events (clips) painted on whole bars ────────────
 
-/** A clip on a track, in whole bars. `off` is how far into its source the clip begins, so a
- *  split or trimmed clip carries on from where it was cut instead of starting over. */
-export type Ev = { start: number; len: number; off?: number };
+/** A clip on a track, in bars. Drum and chop clips sit on whole bars; audio and instrument clips can
+ *  start and end on any grid step (see SNAPS). `off` is how far into its source the clip begins, so a
+ *  split or trimmed clip carries on from where it was cut instead of starting over. `grp` ties clips
+ *  together: clips with the same number are selected, moved and deleted as one. */
+export type Ev = {
+  start: number; len: number; off?: number; grp?: number;
+  /** Audio clips only. semis: this clip's own transpose, on top of the track's. fi / fo: fade-in and
+   *  fade-out lengths in bars, with the shape of each. */
+  semis?: number; fi?: number; fo?: number; fic?: FadeShape; foc?: FadeShape;
+};
 export const evAt = (evs: Ev[], bar: number) => evs.find(e => bar >= e.start && bar < e.start + e.len);
-const tidy = (e: Ev): Ev => (e.off ? e : { start: e.start, len: e.len });
+/** Every clip that plays some part of the stretch from a to b (in bars) */
+export const evsIn = (evs: Ev[], a: number, b: number) => evs.filter(e => e.start < b && e.start + e.len > a);
+
+// ── The grid, markers and groups ─────────────────────────────────────────────
+
+/** Grid steps for audio and instrument clips, in bars. Each is a power of two, so sums of them stay exact. */
+export const SNAPS: [number, string][] = [[1, 'Bar'], [1 / 2, '1/2 bar'], [1 / 4, 'Beat'], [1 / 8, '1/8'], [1 / 16, '1/16']];
+export const snapTo = (x: number, q: number) => Math.round(x / q) * q;
+export const floorTo = (x: number, q: number) => Math.floor(x / q + 1e-9) * q;
+/** A position as a musician reads it: "bar 3", "bar 3.2" (its second beat), "bar 3.2.3" (the third 16th of that beat) */
+export function posLabel(x: number): string {
+  const s = Math.max(0, Math.round(x * 16)), beat = Math.floor((s % 16) / 4), six = s % 4;
+  return `bar ${Math.floor(s / 16) + 1}${beat || six ? `.${beat + 1}` : ''}${six ? `.${six + 1}` : ''}`;
+}
+/** A length in the biggest unit that fits it exactly: bars, beats or 16ths */
+export function lenLabel(len: number): string {
+  const of = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  if (Number.isInteger(len)) return of(len, 'bar');
+  if (Number.isInteger(len * 4)) return of(len * 4, 'beat');
+  if (Number.isInteger(len * 16)) return of(len * 16, 'sixteenth');
+  return `${+len.toFixed(3)} bars`;
+}
+
+/** A named place in the song, on the ruler */
+export type Mark = { id: string; at: number; name: string };
+/** Markers in song order, with anything unusable left out (a saved project can hold anything) */
+export function tidyMarks(raw: unknown, bars = 128): Mark[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  return raw.flatMap((m, i): Mark[] => {
+    const at = Number(m?.at);
+    if (!Number.isFinite(at) || at < 0 || at >= bars) return [];
+    let id = typeof m?.id === 'string' && m.id ? m.id : `m${i + 1}`;
+    while (seen.has(id)) id += 'x';
+    seen.add(id);
+    return [{ id, at: snapTo(at, 1 / 16), name: typeof m?.name === 'string' ? m.name.slice(0, 40) : '' }];
+  }).sort((a, b) => a.at - b.at).slice(0, 99);
+}
+/** Add a marker. Null when one already sits there, or the song has its 99. */
+export function addMark(marks: Mark[], at: number, name = ''): { marks: Mark[]; id: string } | null {
+  if (marks.length >= 99 || marks.some(m => m.at === at)) return null;
+  let n = marks.length + 1; while (marks.some(m => m.id === `m${n}`)) n++;
+  return { marks: [...marks, { id: `m${n}`, at, name }].sort((a, b) => a.at - b.at), id: `m${n}` };
+}
+/** What a marker shows: its name, or its number in the song */
+export const markLabel = (marks: Mark[], m: Mark) => m.name || String([...marks].sort((a, b) => a.at - b.at).findIndex(x => x.id === m.id) + 1);
+/** The next marker after `pos` (dir 1) or the last one before it (dir -1) */
+export function nextMark(marks: Mark[], pos: number, dir: 1 | -1): Mark | null {
+  const s = [...marks].sort((a, b) => a.at - b.at);
+  return (dir > 0 ? s.find(m => m.at > pos + 1e-9) : s.reverse().find(m => m.at < pos - 1e-9)) ?? null;
+}
+/** A number no group on these tracks uses yet */
+export const freeGroup = (rows: Ev[][]) => 1 + Math.max(0, ...rows.flat().map(e => e.grp ?? 0));
+/** Drop settings left at their defaults, so untouched clips stay { start, len } */
+const tidy = (e: Ev): Ev => {
+  const n: Ev = { ...e };
+  if (!n.off) delete n.off;
+  if (!n.grp) delete n.grp;
+  if (!n.semis) delete n.semis;
+  if (!n.fi) { delete n.fi; delete n.fic; }
+  if (!n.fo) { delete n.fo; delete n.foc; }
+  return n;
+};
+/** Which bar of an n-bar repeating source (the drum pattern, the chop pattern) plays at song bar b */
+export const phase = (b: number, ev: Ev, n: number) => ((((b - ev.start + (ev.off ?? 0)) % n) + n) % n);
+
+// ── Fades ────────────────────────────────────────────────────────────────────
+
+export type FadeShape = 'linear' | 'smooth' | 'fast' | 'slow';
+export const FADE_SHAPES: [FadeShape, string][] = [['linear', 'Linear'], ['smooth', 'Smooth'], ['fast', 'Fast'], ['slow', 'Slow']];
+/** Fade lengths on offer, in bars */
+export const FADE_LENGTHS: [number, string][] = [[0, 'None'], [1 / 16, '1/16'], [1 / 8, '1/8'], [1 / 4, '1 beat'], [1 / 2, '2 beats'], [1, '1 bar'], [2, '2 bars'], [4, '4 bars']];
+
+/** Gain 0..1 at x (0..1) through a fade. Fast moves most at the start of the fade, slow at its end;
+ *  smooth eases both ends. A fade-out runs from 1 down to 0 with the same feel. */
+export function fadeGain(shape: FadeShape = 'linear', x: number, out = false): number {
+  const c = Math.min(1, Math.max(0, x));
+  const rise = (u: number, s: FadeShape) => (s === 'smooth' ? 0.5 - 0.5 * Math.cos(Math.PI * u) : s === 'fast' ? Math.sin((Math.PI / 2) * u) : s === 'slow' ? u * u : u);
+  // going down, "fast" is the mirror of a slow rise: it drops most at the start
+  return out ? rise(1 - c, shape === 'fast' ? 'slow' : shape === 'slow' ? 'fast' : shape) : rise(c, shape);
+}
+/** A clip's fade lengths in bars, kept inside the clip so they never overlap */
+export function fadesOf(ev: Ev) {
+  const fi = Math.min(Math.max(0, ev.fi ?? 0), ev.len), fo = Math.min(Math.max(0, ev.fo ?? 0), ev.len - fi);
+  return { fi, fo };
+}
+/** The clip's own gain at `pos` bars into it */
+export function clipGain(ev: Ev, pos: number): number {
+  const { fi, fo } = fadesOf(ev);
+  if (fi > 0 && pos < fi) return fadeGain(ev.fic, pos / fi);
+  if (fo > 0 && pos > ev.len - fo) return fadeGain(ev.foc, (pos - (ev.len - fo)) / fo, true);
+  return 1;
+}
+/** Gain values for part of a fade (x from a to b), ready for an AudioParam value curve */
+export function fadeCurve(shape: FadeShape | undefined, a: number, b: number, out: boolean, n = 48): Float32Array {
+  return Float32Array.from({ length: n }, (_, i) => fadeGain(shape, a + ((b - a) * i) / (n - 1), out));
+}
 
 /** Cut bars [start, start+len) out of a track; what is left of a cut clip keeps its place in the audio */
 export function erase(evs: Ev[], start: number, len: number): Ev[] {
@@ -454,7 +598,8 @@ export function erase(evs: Ev[], start: number, len: number): Ev[] {
   return evs.flatMap(x => {
     const xs = x.start, xe = x.start + x.len, off = x.off ?? 0;
     if (len <= 0 || xe <= s || xs >= e) return [{ ...x }];
-    return [...(xs < s ? [tidy({ start: xs, len: s - xs, off })] : []), ...(xe > e ? [tidy({ start: e, len: xe - e, off: off + (e - xs) })] : [])];
+    // the piece before the cut keeps the fade-in, the piece after it keeps the fade-out
+    return [...(xs < s ? [tidy({ ...x, len: s - xs, fo: 0 })] : []), ...(xe > e ? [tidy({ ...x, start: e, len: xe - e, off: off + (e - xs), fi: 0 })] : [])];
   });
 }
 /** Paint a clip onto a track: it replaces whatever it covers, like painting over */
@@ -463,10 +608,11 @@ export function paint(evs: Ev[], ev: Ev): Ev[] {
   if (ev.len > 0) out.push(tidy({ ...ev }));
   return out.sort((a, b) => a.start - b.start);
 }
-/** Split the clip under `bar` into two at that bar (no change if the bar is a clip's first bar or empty) */
+/** Split the clip under `bar` into two at that point (no change if it is a clip's start, or empty).
+ *  `bar` can be any point in the song, not only a bar line. */
 export function split(evs: Ev[], bar: number): Ev[] {
   return evs.flatMap(x => (bar > x.start && bar < x.start + x.len
-    ? [tidy({ start: x.start, len: bar - x.start, off: x.off }), tidy({ start: bar, len: x.start + x.len - bar, off: (x.off ?? 0) + (bar - x.start) })]
+    ? [tidy({ ...x, len: bar - x.start, fo: 0 }), tidy({ ...x, start: bar, len: x.start + x.len - bar, off: (x.off ?? 0) + (bar - x.start), fi: 0 })]
     : [{ ...x }]));
 }
 /** Copy a clip to start right where it ends, painting over what is there */
@@ -474,13 +620,34 @@ export function duplicate(evs: Ev[], start: number, maxBars: number): { evs: Ev[
   const x = evs.find(e => e.start === start);
   if (!x || x.start + x.len >= maxBars) return null;
   const at = x.start + x.len;
-  return { evs: paint(evs, { ...x, start: at, len: Math.min(x.len, maxBars - at) }), at };
+  // the copy stands alone: it does not join the group its original is in
+  return { evs: paint(evs, { ...x, grp: undefined, start: at, len: Math.min(x.len, maxBars - at) }), at };
 }
 
-/** The drum hits for one bar of the 2-bar pattern (half 0 or 1), in 16ths from that bar's start */
-export function barHits(p: Pattern, half: 0 | 1, opts: Parameters<typeof events>[1] = {}): Hit[] {
-  const lo = half * 16;
+/** The drum hits for one bar of the pattern (bar 0 is its first), in 16ths from that bar's start */
+export function barHits(p: Pattern, bar: number, opts: Parameters<typeof events>[1] = {}): Hit[] {
+  const lo = (bar % patternBars(p)) * 16;
   return events(p, opts).filter(h => h.at >= lo - 1e-9 && h.at < lo + 16 - 1e-9).map(h => ({ ...h, at: h.at - lo }));
+}
+
+// ── Master: honest levels ────────────────────────────────────────────────────
+
+/** A DynamicsCompressorNode turns itself up as it compresses ("makeup gain": the gain it gives a
+ *  full-scale signal, inverted, to the power 0.6). This is that gain for a hard knee, so it can be undone. */
+export const compMakeup = (thresholdDb: number, ratio: number) => 10 ** ((-0.6 * thresholdDb * (1 - 1 / ratio)) / 20);
+
+/**
+ * Soft clipper curve for a WaveShaper fed through a 1/range gain: straight up to `knee`, then it
+ * bends and never passes `ceiling`. It catches the peaks a limiter lets through in its first
+ * milliseconds, which would otherwise crackle as hard digital clipping.
+ */
+export function softClipCurve(range = 4, n = 8193, knee = 0.8, ceiling = 0.98): Float32Array {
+  const c = new Float32Array(n), room = ceiling - knee;
+  for (let i = 0; i < n; i++) {
+    const x = ((i / (n - 1)) * 2 - 1) * range, a = Math.abs(x);
+    c[i] = Math.sign(x) * (a <= knee ? a : knee + room * Math.tanh((a - knee) / room));
+  }
+  return c;
 }
 
 // ── Keys ─────────────────────────────────────────────────────────────────────

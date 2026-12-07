@@ -26,7 +26,7 @@ async function newPage(init) {
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(e.message));
   // 404s: the drum kit files are not in the repo yet. Permissions-policy notices come from third-party embeds.
-  page.on('console', m => { if (m.type() === 'error' && !/404|Failed to load resource|Permissions policy violation/.test(m.text())) errors.push(m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !/404|Failed to load resource|Permissions policy violation|ipapi.co/.test(m.text())) errors.push(m.text()); });
   page.on('dialog', d => d.accept());
   return { ctx, page };
 }
@@ -70,7 +70,7 @@ try {
     await fresh.page.locator('[title^="my-vocal: bars"]').first().click();
     check('opened: its key came along', (await fresh.page.getByLabel('my-vocal key').inputValue()) === '9:m', await fresh.page.getByLabel('my-vocal key').inputValue());
     // and it plays: the audio decoded
-    await fresh.page.getByLabel('Play').click();
+    await fresh.page.locator('button[title="Play / stop (Space)"]').click();
     await fresh.page.waitForTimeout(800);
     check('opened: it plays', await fresh.page.getByLabel('Stop').isVisible());
     await fresh.page.getByLabel('Stop').click();

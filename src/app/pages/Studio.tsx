@@ -1,33 +1,40 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { Play, Square, SkipBack, Download, FileAudio, Undo2, Redo2, FilePlus2, Repeat, Pencil, MousePointer2, Eraser, ZoomIn, Mic, Layers, Scissors, Copy, Timer, Drum, Library, SlidersVertical, AudioWaveform, ListMusic, MoreHorizontal, Trash2, X, Save as SaveIcon, FolderOpen } from 'lucide-react';
+import { Play, Square, SkipBack, Download, FileAudio, Undo2, Redo2, FilePlus2, Repeat, Pencil, MousePointer2, Eraser, ZoomIn, ZoomOut, Hand, Flag, Mic, Layers, Scissors, Copy, Timer, Drum, Library, SlidersVertical, AudioWaveform, ListMusic, MoreHorizontal, Trash2, X, Save as SaveIcon, FolderOpen } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { wavBlob, saveFile } from '../lib/audioFile';
 import type { Grid } from '../lib/jerseyDrums';
 import {
-  LANES, STEPS, LANE_LABEL, PRESETS, DEFAULT_VEL, KEY_NAMES,
+  LANES, LANE_LABEL, PRESETS, DEFAULT_VEL, KEY_NAMES,
   clonePattern, emptyPattern, fromGrid, events, barHits, playHit, loadKit, detectBpm, toMidi, fromMidi, stretch,
-  evAt, split, duplicate, readAcid, withAcid, LOOPS, MIDI_PATTERNS,
+  evAt, evsIn, split, duplicate, paint, readAcid, withAcid, LOOPS, MIDI_PATTERNS,
+  SNAPS, snapTo, posLabel, tidyMarks, addMark, nextMark, markLabel, freeGroup, type Mark,
+  patternBars, resizePattern, phase, fadesOf, fadeCurve, compMakeup, softClipCurve,
   type Lane, type Pattern, type LibLoop, type LibPattern, type Ev, type AcidInfo,
 } from '../lib/studio';
 import { putAudio, getAudio, deleteAudio, clearAudio, putMeta, getMeta, deleteMeta } from '../lib/audioStore';
 import { packProject, unpackProject, ProjectFileError, PROJECT_EXT } from '../lib/projectFile';
 import { keyShiftFull, keyFromName, keyLabel, camelot, type MusicKey, type DetectedKey } from '../lib/key';
 import { detectKeyOf } from '../lib/keyClient';
-import { C, TRACK_COLORS, Knob, Meter, Toggle, clamp, filterHz, peaksOf, toolBtn, toolStyle, lcdStyle, type AudioTrack, type BeatTrack } from '../components/studio/ui';
-import { TrackView, HEAD, COMPACT_HEAD, type Tool } from '../components/studio/TrackView';
+import { C, TRACK_COLORS, Knob, Meter, Toggle, clamp, filterHz, peaksOf, toolBtn, toolStyle, lcdStyle, COMP0, DUCK0, BAND_HZ, MIX_KEYS, usesBands, ducking, type AudioTrack, type BeatTrack, type Fx } from '../components/studio/ui';
+import { eqOf, eqDefault, eqStages, eqSlots, eqUsesMs, eqWiring, dynBands, dynShape, dynQ, dynDrive, dynFull, dynSmoothHz, DYN0, STAGES_PER_BAND, type Eq, type EqChan } from '../lib/eq';
+import { TrackView, HEAD, COMPACT_HEAD, PPB_MIN, PPB_MAX, type Tool, type ClipRef } from '../components/studio/TrackView';
 import { BeatEditor } from '../components/studio/BeatEditor';
-import { SoundBrowser, Mixer, ClipPanel, type Strip } from '../components/studio/Panels';
+import { SoundBrowser, Mixer, ClipPanel, type Strip, type FxTab } from '../components/studio/Panels';
 import { ChopPanel } from '../components/studio/ChopPanel';
+import { PianoRoll } from '../components/studio/PianoRoll';
+import { startVoice, barNotes, tidyInst, instDefault, INSTS, BAR_TICKS, type Inst, type InstKind } from '../lib/inst';
 import { SubmitTrackCard } from '../components/GrowthSection';
-import { chopHits, sliceOf, onsets, evenMarks, defaultWindow, newPad, starterChops, emptyChops, stepAt, PAD_KEYS, type ChopKit, type ChopStep, type ChopMode } from '../lib/chops';
+import { chopHits, sliceOf, onsets, evenMarks, defaultWindow, newPad, padEnv, starterChops, emptyChops, stepAt, PAD_KEYS, type ChopKit, type ChopStep, type ChopMode } from '../lib/chops';
 
 // ── Saved project ────────────────────────────────────────────────────────────
 type SavedTrack = Omit<AudioTrack, 'buffer' | 'peaks'>;
 type Saved = {
   name: string; pattern: Pattern; bpm: number; swing: number; humanize: number; roll: boolean; bars: number;
   laneVol: Record<Lane, number>; lanePan: Record<Lane, number>; laneMute: Record<Lane, boolean>; laneSolo: Record<Lane, boolean>;
-  beat: BeatTrack; libTracks: SavedTrack[]; chopKit: ChopKit | null; chopSteps: ChopStep[]; chops: BeatTrack; projectKey: number | null; projectMinor?: boolean | null; loopOn: boolean; region: Ev; cursor: number; ppb: number; master: number; dockH: number;
+  beat: BeatTrack; libTracks: SavedTrack[]; chopKit: ChopKit | null; chopSteps: ChopStep[]; chops: BeatTrack; projectKey: number | null; projectMinor?: boolean | null; loopOn: boolean; region: Ev; cursor: number; ppb: number; master: number; masterEq?: Eq; dockH: number;
+  /** The clip grid in bars, the markers, and the tracks that were dragged taller or shorter */
+  snap?: number; marks?: Mark[]; rowH?: Record<string, number>;
 };
 type Sample = { buffer: AudioBuffer; name: string; from: 'kit' | 'yours' };
 type DockTab = 'beat' | 'chops' | 'sounds' | 'mixer' | 'clip';
@@ -50,6 +57,23 @@ const isAudio = (f: File) => !isMidi(f) && (f.type.startsWith('audio/') || /\.(w
 const pkOf = (v: { projectKey: number | null; projectMinor: boolean | null }): MusicKey | null => (v.projectKey == null ? null : { root: v.projectKey, minor: v.projectMinor });
 const fitBars = (need: number) => BAR_OPTIONS.find(b => b >= need) ?? BAR_OPTIONS[BAR_OPTIONS.length - 1];
 const decodeCtx = () => new OfflineAudioContext(2, 1, 48000);
+/** Audio this long counts as a song to remix, not a loop or a one-shot: importing one offers to match the project key to it */
+const SONG_SECONDS = 20;
+/** What an empty track holds until a take is recorded into it */
+const silence = () => new AudioBuffer({ length: 2205, numberOfChannels: 1, sampleRate: 44100 });
+// The site's player bar (a fixed bar at the bottom) and the padding the page keeps for it. They are
+// found by the classes the site gives them, so the rest of the site needs no change for the Studio;
+// tests/e2e/studio-view.mjs checks the bar really is gone.
+const STUDIO_PAGE_CSS = String.raw`
+html[data-studio] div.fixed.z-50.left-0.right-0.bottom-\[44px\] { display: none !important; }
+html[data-studio] .pb-\[200px\] { padding-bottom: 44px !important; }
+@media (min-width: 768px) { html[data-studio] .md\:pb-24 { padding-bottom: 0 !important; } }
+`;
+/** One channel or two: an instrument is one, unless it plays one of your sounds and that sound is stereo */
+const trackMono = (t: AudioTrack | undefined, all: AudioTrack[]) => (t?.inst ? (t.inst.kind === 'sampler' ? all.find(x => x.id === t.inst!.srcId)?.buffer.numberOfChannels !== 2 : true) : t?.buffer.numberOfChannels === 1);
+/** An instrument clip with fades has its own volume for the whole clip, kept here per audio graph */
+const instFades = new WeakMap<object, Map<string, GainNode>>();
+type KeyAsk = { id: string; name: string; root: number; minor: boolean | null; conf?: number; from: 'file' | 'detected'; edited?: boolean };
 const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /** A plate-style reverb: stereo noise with an exponential tail, made once per sample rate */
@@ -74,6 +98,35 @@ function click(ctx: BaseAudioContext, dest: AudioNode, t: number, accent: boolea
   g.gain.setValueAtTime(accent ? 0.22 : 0.13, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
   o.connect(g).connect(dest); o.start(t); o.stop(t + 0.04);
 }
+/** The band compressors: 4 to 1 with a hard knee, so the gain they add by themselves can be undone exactly */
+const COMP_RATIO = 4, LIMIT_DB = -3, LIMIT_RATIO = 20;
+const COMP_ATTACK = [0.02, 0.008, 0.003], COMP_RELEASE = [0.2, 0.14, 0.09];
+/** Offline renders start this late, so tracks that play early to make up for a compressor's delay still fit */
+const LEAD = 0.05;
+let clipCurve: Float32Array | null = null, dynLevelCurve: Float32Array | null = null;
+const RECT = new Float32Array([1, 0, 1]), ABOVE_ZERO = new Float32Array([0, 0, 1]); // WaveShaper curves: |x|, and max(0, x)
+/** A browser's compressor delays its sound a little (about 6 ms). Measured once, so a compressed track can start that much early. */
+let compLatency = 0.006, latencyAsked = false;
+function measureCompLatency() {
+  if (latencyAsked) return; latencyAsked = true;
+  try {
+    const ctx = new OfflineAudioContext(1, 2048, 44100), b = new AudioBuffer({ length: 8, numberOfChannels: 1, sampleRate: 44100 });
+    b.getChannelData(0)[0] = 1;
+    const s = ctx.createBufferSource(), c = ctx.createDynamicsCompressor();
+    s.buffer = b; c.threshold.value = 0; c.ratio.value = 1; c.knee.value = 0;
+    s.connect(c).connect(ctx.destination); s.start(0);
+    ctx.startRendering().then(out => {
+      const d = out.getChannelData(0); let at = 0, pk = 0;
+      for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > pk) { pk = Math.abs(d[i]); at = i; }
+      if (pk > 1e-4 && at < 1500) compLatency = at / 44100;
+    }).catch(() => { });
+  } catch { /* keep the usual value */ }
+}
+const trimStart = (buf: AudioBuffer, sec: number) => {
+  const o = Math.min(buf.length - 1, Math.round(sec * buf.sampleRate)), out = new AudioBuffer({ length: buf.length - o, numberOfChannels: buf.numberOfChannels, sampleRate: buf.sampleRate });
+  for (let c = 0; c < buf.numberOfChannels; c++) out.copyToChannel(buf.getChannelData(c).subarray(o), c);
+  return out;
+};
 /** Captures the microphone sample by sample, with the audio clock frame of each block */
 const REC_WORKLET = `class R extends AudioWorkletProcessor{process(i){const c=i[0];if(c&&c[0])this.port.postMessage({f:currentFrame,d:c[0].slice(0)});return true}}registerProcessor('jcr-rec',R)`;
 
@@ -81,6 +134,23 @@ const REC_WORKLET = `class R extends AudioWorkletProcessor{process(i){const c=i[
  *  and key, a velocity beat editor with triplets, a mixer, and WAV / MIDI / ACIDized export. */
 export function Studio() {
   const { isPlaying: stationPlaying, togglePlay } = usePlayer();
+  // The radio steps aside while the Studio is open: it is paused and its player bar is put away.
+  // If it was playing when you came in, it carries on when you leave.
+  const station = useRef({ playing: stationPlaying, toggle: togglePlay, paused: false, asked: false }); station.current.playing = stationPlaying; station.current.toggle = togglePlay;
+  useEffect(() => {
+    const s = station.current;
+    if (!stationPlaying) { s.asked = false; return; }
+    if (s.asked) return; // already asked it to pause: asking twice would start it again
+    s.asked = true; s.paused = true; togglePlay();
+  }, [stationPlaying]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    document.documentElement.dataset.studio = '';
+    return () => {
+      delete document.documentElement.dataset.studio;
+      const s = station.current;
+      if (s.paused && !s.playing) { s.paused = false; window.setTimeout(() => s.toggle(), 0); }
+    };
+  }, []);
   const location = useLocation();
   const navigate = useNavigate();
   const fromKickPage = (location.state as { grid?: Grid; roll?: boolean; bpm?: number } | null) ?? null;
@@ -106,12 +176,20 @@ export function Studio() {
   const [loopOn, setLoopOn] = useState(saved.loopOn ?? false);
   const [region, setRegion] = useState<Ev>(saved.region ?? { start: 0, len: 4 });
   const [cursor, setCursor] = useState(saved.cursor ?? 0);
-  const [ppb, setPpb] = useState(saved.ppb ?? 72);
+  const [ppb, setPpb] = useState(() => clamp(Number(saved.ppb) || 72, PPB_MIN, PPB_MAX));
+  const [snap, setSnap] = useState(() => (SNAPS.some(([v]) => v === saved.snap) ? saved.snap! : 1));
+  const [marks, setMarks] = useState<Mark[]>(() => tidyMarks(saved.marks));
+  const [rowHts, setRowHts] = useState<Record<string, number>>(() => Object.fromEntries(Object.entries(saved.rowH && typeof saved.rowH === 'object' ? saved.rowH : {}).filter(([, v]) => Number.isFinite(v))));
   const [master, setMaster] = useState(saved.master ?? 1);
+  const [masterEq, setMasterEq] = useState<Eq>(() => eqOf(saved.masterEq));
+  // The Mixer's effects view: which effect, and whether it shows the master. Kept here so it is still there when you come back to the Mixer.
+  const [fxTab, setFxTab] = useState<FxTab>('eq');
+  const [fxMaster, setFxMaster] = useState(false);
   const [dockH, setDockH] = useState(saved.dockH ?? 300);
   const [dockTab, setDockTab] = useState<DockTab>('beat');
   const [tool, setTool] = useState<Tool>('draw');
   const [selectedId, setSelectedId] = useState<string | null>('beat');
+  useEffect(() => setFxMaster(false), [selectedId]); // highlighting a track shows that track's effects again
   const [selectedLane, setSelectedLane] = useState<Lane>('kick');
   const [samples, setSamples] = useState<Partial<Record<Lane, Sample>>>({});
   const [playing, setPlaying] = useState(false);
@@ -121,14 +199,27 @@ export function Studio() {
   const [confirmNew, setConfirmNew] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [stretchTick, setStretchTick] = useState(0);
-  const [clip, setClip] = useState<{ id: string; start: number } | null>(null);
+  // Selected clips. The last one picked is "the clip": the one Split, Duplicate and the Clip tab work on.
+  const [sel, setSel] = useState<ClipRef[]>([]);
+  const [multi, setMulti] = useState(false);
+  const clip = sel[sel.length - 1] ?? null;
+  const setClip = (c: ClipRef | null) => setSel(c ? [c] : []);
   const [metronome, setMetronome] = useState(false);
   const [recording, setRecording] = useState<{ id: string; start: number } | null>(null);
+  /** Songs just imported whose key differs from the project's: each is offered as the project key, one at a time */
+  const [keyAsk, setKeyAsk] = useState<KeyAsk[]>([]);
+  /** A track to scroll into view once it is on the page */
+  const [reveal, setReveal] = useState<{ id: string; bar?: number } | null>(null);
   const [chopKit, setChopKit] = useState<ChopKit | null>(saved.chopKit ?? null);
   const [chopSteps, setChopSteps] = useState<ChopStep[]>(saved.chopSteps ?? emptyChops());
   const [chops, setChops] = useState<BeatTrack>(saved.chops ?? { vol: 0.9, pan: 0, mute: false, solo: false, events: [] });
   const [chopSel, setChopSel] = useState(0);
+  /** The EQ band being listened to on its own, and on which track ('master' for the master EQ) */
+  const [eqListen, setEqListenState] = useState<{ id: string; band: number } | null>(null);
+  const eqListenRef = useRef(eqListen); eqListenRef.current = eqListen;
   const [padRec, setPadRec] = useState(false);
+  /** The grid pads are recorded onto, in 16th steps */
+  const [padSnap, setPadSnap] = useState(1);
   const [chopStep, setChopStep] = useState(-1);
   // Narrow screens (phones, tablets in portrait) get the compact layout: one view at a time
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -153,8 +244,8 @@ export function Studio() {
 
   // Save as you work (audio from the site library is saved by address and reloaded)
   const savedNow = (): Saved => {
-    const libTracks: SavedTrack[] = tracks.filter(t => t.src || t.stored).map(({ buffer: _b, peaks: _p, ...rest }) => rest);
-    return { name, pattern, bpm, swing, humanize, roll, bars, laneVol, lanePan, laneMute, laneSolo, beat, libTracks, chopKit, chopSteps, chops, projectKey, projectMinor, loopOn, region, cursor, ppb, master, dockH };
+    const libTracks: SavedTrack[] = tracks.filter(t => t.src || t.stored || t.blank || t.inst).map(({ buffer: _b, peaks: _p, ...rest }) => rest);
+    return { name, pattern, bpm, swing, humanize, roll, bars, laneVol, lanePan, laneMute, laneSolo, beat, libTracks, chopKit, chopSteps, chops, projectKey, projectMinor, loopOn, region, cursor, ppb, master, masterEq, dockH, snap, marks, rowH: rowHts };
   };
   const opening = useRef(false), firstSave = useRef(true);
   /** Ask the browser not to clear this site's storage under pressure. Once, at the first real save; a refusal changes nothing. */
@@ -164,21 +255,44 @@ export function Studio() {
     if (opening.current) return; // a project file is being opened: don't write the old song over it
     try { localStorage.setItem(STORE, JSON.stringify(savedNow())); } catch { }
     if (firstSave.current) firstSave.current = false; else persistStorage();
-  }, [name, pattern, bpm, swing, humanize, roll, bars, laneVol, lanePan, laneMute, laneSolo, beat, tracks, chopKit, chopSteps, chops, projectKey, projectMinor, loopOn, region, cursor, ppb, master, dockH]);
+  }, [name, pattern, bpm, swing, humanize, roll, bars, laneVol, lanePan, laneMute, laneSolo, beat, tracks, chopKit, chopSteps, chops, projectKey, projectMinor, loopOn, region, cursor, ppb, master, masterEq, dockH, snap, marks, rowHts]);
 
   // Everything the audio engine reads while playing
-  const live = useRef({ pattern, bpm, swing, humanize, roll, bars, samples, tracks, beat, loopOn, region, projectKey, projectMinor, laneVol, lanePan, laneMute, laneSolo, master, ppb, metronome, chopKit, chopSteps, chops });
-  live.current = { pattern, bpm, swing, humanize, roll, bars, samples, tracks, beat, loopOn, region, projectKey, projectMinor, laneVol, lanePan, laneMute, laneSolo, master, ppb, metronome, chopKit, chopSteps, chops };
+  const live = useRef({ pattern, bpm, swing, humanize, roll, bars, samples, tracks, beat, loopOn, region, projectKey, projectMinor, laneVol, lanePan, laneMute, laneSolo, master, masterEq, ppb, metronome, chopKit, chopSteps, chops, marks });
+  live.current = { pattern, bpm, swing, humanize, roll, bars, samples, tracks, beat, loopOn, region, projectKey, projectMinor, laneVol, lanePan, laneMute, laneSolo, master, masterEq, ppb, metronome, chopKit, chopSteps, chops, marks };
 
-  // ── Undo / redo: the pattern and every track's clips ───────────────────────
-  type Snap = { pattern: Pattern; beat: Ev[]; tracks: Record<string, Ev[]>; chops: Ev[]; chopSteps: ChopStep[] };
-  const snap = (): Snap => ({ pattern: clonePattern(live.current.pattern), beat: live.current.beat.events.map(e => ({ ...e })), chops: live.current.chops.events.map(e => ({ ...e })), chopSteps: [...live.current.chopSteps], tracks: Object.fromEntries(live.current.tracks.map(t => [t.id, t.events.map(e => ({ ...e }))])) });
-  const restore = (s: Snap) => { setPattern(s.pattern); setBeat(b => ({ ...b, events: s.beat })); setChops(c => ({ ...c, events: s.chops })); setChopSteps(s.chopSteps); setTracks(ts => ts.map(t => (s.tracks[t.id] ? { ...t, events: s.tracks[t.id] } : t))); };
+  // ── Undo / redo: the pattern, every track's clips, and the mix (faders, pans, mutes, effects) ──
+  type Mix = Pick<BeatTrack, typeof MIX_KEYS[number]>;
+  type Snap = { pattern: Pattern; beat: Ev[]; tracks: Record<string, Ev[]>; chops: Ev[]; chopSteps: ChopStep[]; inst: Record<string, Inst>; marks: Mark[];
+    mix: { beat: Mix; chops: Mix; tracks: Record<string, Mix>; master: number; masterEq: Eq; laneVol: Record<Lane, number>; lanePan: Record<Lane, number>; laneMute: Record<Lane, boolean>; laneSolo: Record<Lane, boolean> } };
+  const mixOf = (x: Mix): Mix => Object.fromEntries(MIX_KEYS.map(k => [k, x[k]])) as Mix;
+  const shot = (): Snap => {
+    const v = live.current;
+    return { pattern: clonePattern(v.pattern), beat: v.beat.events.map(e => ({ ...e })), chops: v.chops.events.map(e => ({ ...e })), chopSteps: [...v.chopSteps], tracks: Object.fromEntries(v.tracks.map(t => [t.id, t.events.map(e => ({ ...e }))])),
+      inst: Object.fromEntries(v.tracks.filter(t => t.inst).map(t => [t.id, t.inst!])), // notes are never changed in place, so the instrument as it stands is the snapshot
+      marks: v.marks,
+      mix: { beat: mixOf(v.beat), chops: mixOf(v.chops), tracks: Object.fromEntries(v.tracks.map(t => [t.id, mixOf(t)])), master: v.master, masterEq: v.masterEq, laneVol: v.laneVol, lanePan: v.lanePan, laneMute: v.laneMute, laneSolo: v.laneSolo } };
+  };
+  const restore = (s: Snap) => {
+    const m = s.mix;
+    setPattern(s.pattern); setBeat(b => ({ ...b, ...m.beat, events: s.beat })); setChops(c => ({ ...c, ...m.chops, events: s.chops })); setChopSteps(s.chopSteps);
+    setTracks(ts => ts.map(t => (s.tracks[t.id] ? { ...t, ...m.tracks[t.id], events: s.tracks[t.id], ...(t.inst && s.inst[t.id] ? { inst: s.inst[t.id] } : {}) } : t)));
+    setMaster(m.master); setMasterEq(m.masterEq); setLaneVol(m.laneVol); setLanePan(m.lanePan); setLaneMute(m.laneMute); setLaneSolo(m.laneSolo);
+    setMarks(s.marks);
+  };
   const past = useRef<Snap[]>([]), future = useRef<Snap[]>([]);
   const [, bump] = useState(0);
-  const checkpoint = () => { past.current.push(snap()); if (past.current.length > 100) past.current.shift(); future.current = []; bump(n => n + 1); };
-  const undo = () => { const s = past.current.pop(); if (!s) return; future.current.push(snap()); restore(s); bump(n => n + 1); };
-  const redo = () => { const s = future.current.pop(); if (!s) return; past.current.push(snap()); restore(s); bump(n => n + 1); };
+  /** What the last mixer change was and when: one long drag of a knob is one step back, not hundreds */
+  const lastTouch = useRef({ key: '', t: 0 });
+  const checkpoint = () => { lastTouch.current.key = ''; past.current.push(shot()); if (past.current.length > 100) past.current.shift(); future.current = []; bump(n => n + 1); };
+  /** Call before a mixer change. Changes to the same control within a second of each other share one Undo step. */
+  const touch = (key: string) => {
+    const now = performance.now(), l = lastTouch.current;
+    if (key !== l.key || now - l.t > 1000) checkpoint();
+    lastTouch.current = { key, t: now };
+  };
+  const undo = () => { const s = past.current.pop(); if (!s) return; lastTouch.current.key = ''; future.current.push(shot()); restore(s); bump(n => n + 1); };
+  const redo = () => { const s = future.current.pop(); if (!s) return; lastTouch.current.key = ''; past.current.push(shot()); restore(s); bump(n => n + 1); };
 
   // ── Audio ──────────────────────────────────────────────────────────────────
   const ctxRef = useRef<AudioContext | null>(null);
@@ -188,6 +302,7 @@ export function Studio() {
     return ctxRef.current;
   }, []);
 
+  useEffect(measureCompLatency, []);
   // The site kit, if there is one; lanes without a file keep the built-in sound
   useEffect(() => {
     let alive = true;
@@ -197,61 +312,182 @@ export function Studio() {
     return () => { alive = false; };
   }, []);
 
-  /** Mixer graph: drum lanes → Beat track, each audio track (gain, filter, pan, reverb send), all into
-   *  a glue + limiter master. `raw` leaves the master processing off, for stems. */
-  function buildGraph(ctx: BaseAudioContext, ids: string[], raw = false) {
+  /** Mixer graph: drum lanes → Beat track, each track (EQ, three-band compressor and sidechain, fader,
+   *  filter, pan, reverb send), all into the master: master fader, glue, limiter, soft clipper.
+   *  `raw` leaves the master processing off, for stems. */
+  function buildGraph(ctx: BaseAudioContext, ids: string[], raw = false, v: Pick<typeof live.current, 'beat' | 'chops' | 'tracks' | 'masterEq' | 'chopKit'> = live.current) {
     const an = () => { const a = ctx.createAnalyser(); a.fftSize = 512; return a; };
+    /** An EQ: six bands of two filters each, always in line. A band that is off passes audio
+     *  untouched, so switching bands on and off never rewires anything. Two things do change the
+     *  wiring: a band set to the middle or the sides (the sound is split into the two, each gets
+     *  its own six bands, and they are put back together), and a dynamic band (see lib/eq).
+     *  A mono sound is all middle, so it is never split: a band on its sides does nothing. */
+    const eqBlock = (eq: Eq, mono = false) => {
+      const slots = eqSlots(eq); // six bands, or twelve once more have been added
+      const chain = (from: AudioNode) => {
+        const fs = Array.from({ length: slots * STAGES_PER_BAND }, () => { const f = ctx.createBiquadFilter(); f.type = 'peaking'; f.gain.value = 0; return f; });
+        fs.reduce<AudioNode>((a, f) => a.connect(f), from); return fs;
+      };
+      const gain = (x: number) => { const g = ctx.createGain(); g.gain.value = x; return g; };
+      // The spectrum drawn behind the EQ curve is read at the end, so it shows what the EQ did
+      const input = ctx.createGain(), post = ctx.createGain(), spec = ctx.createAnalyser();
+      spec.fftSize = 2048; spec.smoothingTimeConstant = 0.82; post.connect(spec);
+      const chains: { fs: BiquadFilterNode[]; only?: 'mid' | 'side' }[] = [];
+      // Where a dynamic band listens, and where it adds itself back in
+      const taps = {} as Record<EqChan, { from: AudioNode; into: AudioNode }>;
+      if (eqUsesMs(eq) && !mono) {
+        input.channelCount = 2; input.channelCountMode = 'explicit'; // a mono track becomes two equal channels: all middle, no sides
+        const split = ctx.createChannelSplitter(2), join = ctx.createChannelMerger(2), mid = gain(0.5), side = gain(0.5), flipIn = gain(-1), flipOut = gain(-1), midOut = gain(1), sideOut = gain(1);
+        input.connect(split); split.connect(mid, 0); split.connect(mid, 1); split.connect(side, 0); split.connect(flipIn, 1); flipIn.connect(side); // middle: (L + R) / 2, sides: (L - R) / 2
+        const m = chain(mid), s = chain(side);
+        m[m.length - 1].connect(midOut); s[s.length - 1].connect(sideOut);
+        midOut.connect(join, 0, 0); sideOut.connect(join, 0, 0); midOut.connect(join, 0, 1); sideOut.connect(flipOut).connect(join, 0, 1); // L: middle + sides, R: middle - sides
+        join.connect(post);
+        chains.push({ fs: m, only: 'mid' }, { fs: s, only: 'side' });
+        taps.st = { from: join, into: post }; taps.mid = { from: m[m.length - 1], into: midOut }; taps.side = { from: s[s.length - 1], into: sideOut };
+      } else {
+        const fs = chain(input); fs[fs.length - 1].connect(post);
+        chains.push({ fs, only: mono ? 'mid' : undefined }); taps.st = taps.mid = taps.side = { from: fs[fs.length - 1], into: post };
+      }
+      // Dynamic bands: a band-pass copy of the sound, its level followed, and that much of the copy added back or taken away
+      const dyns = dynBands(eq).filter(i => !(mono && eq.bands[i].ch === 'side')).map(i => {
+        const { from, into } = taps[eq.bands[i].ch ?? 'st'];
+        const bp = ctx.createBiquadFilter(), rect = ctx.createWaveShaper(), smooth = ctx.createBiquadFilter(), drive = ctx.createGain(), shape = ctx.createWaveShaper(), depth = ctx.createGain(), vca = ctx.createGain();
+        bp.type = 'bandpass'; rect.curve = RECT; smooth.type = 'lowpass'; smooth.Q.value = -3.0103; shape.curve = (dynLevelCurve ??= dynShape()); vca.gain.value = 0; depth.gain.value = 0;
+        from.connect(bp); bp.connect(rect).connect(smooth).connect(drive).connect(shape).connect(depth).connect(vca.gain);
+        bp.connect(vca).connect(into);
+        return { i, bp, smooth, drive, depth };
+      });
+      /** `listen`: a band to hear on its own (everything else in this EQ steps aside) */
+      const apply = (e: Eq, listen: number | null = null) => {
+        for (const c of chains) eqStages(e, c.only, { slots, listen }).forEach((st, i) => { const f = c.fs[i]; if (f.type !== st.type) f.type = st.type; f.frequency.value = st.hz; f.gain.value = st.gain; f.Q.value = st.q; });
+        for (const d of dyns) {
+          const b = e.bands[d.i], dy = b.dyn ?? DYN0;
+          d.bp.frequency.value = b.hz; d.bp.Q.value = dynQ(b); d.smooth.frequency.value = dynSmoothHz(b.hz); d.drive.gain.value = dynDrive(dy);
+          d.depth.gain.value = e.on && b.on && dy.on && listen == null ? dynFull(dy) : 0;
+        }
+      };
+      return { input, out: spec as AudioNode, spec, apply };
+    };
     const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -1.5; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.002; limiter.release.value = 0.08;
+    limiter.threshold.value = LIMIT_DB; limiter.knee.value = 0; limiter.ratio.value = LIMIT_RATIO; limiter.attack.value = 0.001; limiter.release.value = 0.09;
     const glue = ctx.createDynamicsCompressor();
     glue.threshold.value = -14; glue.knee.value = 8; glue.ratio.value = 2.5; glue.attack.value = 0.01; glue.release.value = 0.15;
-    const bus = ctx.createGain(), out = ctx.createGain(), masterMeter = an();
+    // pre is the master fader: before the limiter, so turning it up can't push the output past full scale
+    const bus = ctx.createGain(), pre = ctx.createGain(), out = ctx.createGain(), masterMeter = an();
     bus.gain.value = 0.85;
-    if (raw) bus.connect(out); else bus.connect(glue).connect(limiter).connect(out);
+    // The master EQ works on the whole mix, before the master fader. Stems leave it off, like the rest of the master.
+    const masterEq = raw ? null : eqBlock(eqOf(v.masterEq));
+    if (raw) bus.connect(pre).connect(out);
+    else {
+      // The limiter holds the level; its own added gain is taken back off. What still gets through
+      // in its first millisecond is rounded off by the soft clipper, so the output never hard-clips.
+      const trim = ctx.createGain(), into = ctx.createGain(), clipper = ctx.createWaveShaper();
+      trim.gain.value = 1.12 / compMakeup(LIMIT_DB, LIMIT_RATIO); into.gain.value = 1 / 4; // held just under -1 dB of full scale
+      clipper.curve = (clipCurve ??= softClipCurve(4)); clipper.oversample = '4x';
+      bus.connect(masterEq!.input); masterEq!.out.connect(pre).connect(glue).connect(limiter).connect(trim).connect(into).connect(clipper).connect(out);
+    }
     out.connect(masterMeter).connect(ctx.destination);
     const verbIn = ctx.createGain(), conv = ctx.createConvolver();
     conv.buffer = impulse(ctx.sampleRate); verbIn.connect(conv).connect(bus);
-    const strip = () => {
-      const g = ctx.createGain(), lp = ctx.createBiquadFilter(), hp = ctx.createBiquadFilter(), p = ctx.createStereoPanner(), m = an(), send = ctx.createGain();
-      lp.type = 'lowpass'; hp.type = 'highpass'; lp.Q.value = 0.9; hp.Q.value = 0.9; send.gain.value = 0;
-      g.connect(lp).connect(hp).connect(p).connect(m).connect(bus); p.connect(send).connect(verbIn);
-      return { g, p, m, lp, hp, send };
+    /** Two filters in a row at the same corner (Linkwitz-Riley): split bands add back up flat */
+    const cross = (type: 'lowpass' | 'highpass', hz: number) => {
+      const a = ctx.createBiquadFilter(), b = ctx.createBiquadFilter();
+      for (const f of [a, b]) { f.type = type; f.frequency.value = hz; f.Q.value = -3.0103; } // Q is in dB here: Butterworth
+      a.connect(b); return { in: a, out: b };
     };
-    const beatStrip = strip();
-    const pans = {} as Record<Lane, StereoPannerNode>;
-    const lanes = Object.fromEntries(LANES.map(l => { const g = ctx.createGain(), p = ctx.createStereoPanner(); g.connect(p).connect(beatStrip.g); pans[l] = p; return [l, g]; })) as Record<Lane, GainNode>;
-    const strips = new Map([...ids, 'chops'].map(id => [id, strip()]));
+    const strip = (fx: Fx = {}, mono = false) => {
+      const input = ctx.createGain(), g = ctx.createGain(), lp = ctx.createBiquadFilter(), hp = ctx.createBiquadFilter(), p = ctx.createStereoPanner(), m = an(), send = ctx.createGain();
+      lp.type = 'lowpass'; hp.type = 'highpass'; lp.Q.value = 0.9; hp.Q.value = 0.9; send.gain.value = 0;
+      const eq = eqBlock(eqOf(fx.eq), mono), spec = eq.spec;
+      input.connect(eq.input);
+      let tail: AudioNode = eq.out;
+      const comps: DynamicsCompressorNode[] = [], makeups: GainNode[] = [], ducks: GainNode[] = [];
+      if (usesBands(fx)) {
+        // Low, mid and high, each with its own compressor (when on) and its own ducking gain
+        const low = cross('lowpass', BAND_HZ[0]), rest = cross('highpass', BAND_HZ[0]), mid = cross('lowpass', BAND_HZ[1]), high = cross('highpass', BAND_HZ[1]), sum = ctx.createGain();
+        tail.connect(low.in); tail.connect(rest.in); rest.out.connect(mid.in); rest.out.connect(high.in);
+        [low.out, mid.out, high.out].forEach((band, i) => {
+          let n: AudioNode = band;
+          if (fx.comp?.on) {
+            const c = ctx.createDynamicsCompressor(), mk = ctx.createGain();
+            c.knee.value = 0; c.ratio.value = COMP_RATIO; c.attack.value = COMP_ATTACK[i]; c.release.value = COMP_RELEASE[i];
+            n.connect(c).connect(mk); n = mk; comps.push(c); makeups.push(mk);
+          }
+          const d = ctx.createGain(); n.connect(d).connect(sum); ducks.push(d);
+        });
+        tail = sum;
+      }
+      tail.connect(g).connect(lp).connect(hp).connect(p).connect(m).connect(bus); p.connect(send).connect(verbIn);
+      // A compressed track is played early by the compressor's own delay, so it stays in time with the rest
+      return { input, g, p, m, lp, hp, send, eq, spec, comps, makeups, ducks, late: comps.length ? compLatency : 0, det: null as null | { fast: BiquadFilterNode; slow: BiquadFilterNode; depth: GainNode } };
+    };
+    const beatStrip = strip(v.beat);
+    const pans = {} as Record<Lane, StereoPannerNode>, laneGain = {} as Record<Lane, GainNode>;
+    // lanes are where drum hits go in; laneGain is each drum's level
+    const lanes = Object.fromEntries(LANES.map(l => { const i = ctx.createGain(), g = ctx.createGain(), p = ctx.createStereoPanner(); i.connect(g).connect(p).connect(beatStrip.input); pans[l] = p; laneGain[l] = g; return [l, i]; })) as Record<Lane, GainNode>;
+    const fxOf = (id: string): Fx => (id === 'chops' ? v.chops : v.tracks.find(t => t.id === id) ?? {});
+    const monoOf = (id: string) => trackMono(v.tracks.find(t => t.id === (id === 'chops' ? v.chopKit?.srcId : id)), v.tracks);
+    const strips = new Map([...ids, 'chops'].map(id => [id, strip(fxOf(id), monoOf(id))]));
+    // Sidechain: follow how loud the source is (before its fader, so a muted kick still ducks), and
+    // turn the chosen bands down by that much. Two followers, a quick one so the duck lands with the
+    // hit and a slow one that sets how long it takes to come back.
+    const wire = (s: ReturnType<typeof strip>, fx: Fx) => {
+      if (!ducking(fx) || !s.ducks.length) return;
+      const from = fx.duck!.src, node = from === 'kick' ? lanes.kick : from === 'beat' ? beatStrip.input : strips.get(from!)?.input;
+      if (!node || node === s.input) return;
+      const rect = ctx.createWaveShaper(), fast = ctx.createBiquadFilter(), slow = ctx.createBiquadFilter(), fastUp = ctx.createGain(), slowUp = ctx.createGain(), top = ctx.createWaveShaper(), depth = ctx.createGain();
+      rect.curve = RECT; top.curve = ABOVE_ZERO;
+      for (const f of [fast, slow]) { f.type = 'lowpass'; f.Q.value = -3.0103; }
+      fast.frequency.value = 40; fastUp.gain.value = 5; slowUp.gain.value = 5;
+      node.connect(rect); rect.connect(fast).connect(fastUp).connect(top); rect.connect(slow).connect(slowUp).connect(top);
+      top.connect(depth);
+      fx.duck!.bands.forEach((on, i) => { if (on && s.ducks[i]) depth.connect(s.ducks[i].gain); });
+      s.det = { fast, slow, depth };
+    };
+    wire(beatStrip, v.beat); strips.forEach((s, id) => wire(s, fxOf(id)));
     const chop = { last: null as null | { src: AudioBufferSourceNode; gain: GainNode; t: number } };
-    return { bus, out, masterMeter, beatStrip, lanes, pans, strips, chop };
+    return { bus, pre, out, masterMeter, masterEq, beatStrip, lanes, laneGain, pans, strips, chop };
   }
   type Graph = ReturnType<typeof buildGraph>;
+  const dbGain = (db: number) => 10 ** (db / 20);
 
-  const applyLevels = (g: Graph, v = live.current, auditionLanes = false) => {
+  /** `hear`: the EQ band being listened to on its own. Exports pass null, so a file never has it in. */
+  const applyLevels = (g: Graph, v = live.current, auditionLanes = false, hear = eqListenRef.current) => {
+    const heard = (id: string) => (hear?.id === id ? hear.band : null);
     const anyLane = LANES.some(l => v.laneSolo[l]);
     for (const l of LANES) {
-      g.lanes[l].gain.value = !auditionLanes && (v.laneMute[l] || (anyLane && !v.laneSolo[l])) ? 0 : v.laneVol[l];
+      g.laneGain[l].gain.value = !auditionLanes && (v.laneMute[l] || (anyLane && !v.laneSolo[l])) ? 0 : v.laneVol[l];
       g.pans[l].pan.value = v.lanePan[l];
     }
     const anyTrack = v.beat.solo || v.chops.solo || v.tracks.some(t => t.solo);
-    const set = (s: Graph['beatStrip'], x: { vol: number; pan: number; mute: boolean; solo: boolean; filter?: number; verb?: number }) => {
+    const set = (s: Graph['beatStrip'], x: { vol: number; pan: number; mute: boolean; solo: boolean } & Fx, id: string) => {
       s.g.gain.value = !auditionLanes && (x.mute || (anyTrack && !x.solo)) ? 0 : x.vol; s.p.pan.value = x.pan;
       const f = filterHz(x.filter); s.lp.frequency.value = f.lp; s.hp.frequency.value = f.hp; s.send.gain.value = (x.verb ?? 0) * 0.7;
+      s.eq.apply(eqOf(x.eq), heard(id));
+      const comp = x.comp ?? COMP0;
+      s.comps.forEach((c, i) => { c.threshold.value = comp.thr[i]; s.makeups[i].gain.value = dbGain(comp.gain[i]) / compMakeup(comp.thr[i], COMP_RATIO); });
+      if (s.det) { const d = x.duck ?? DUCK0; s.det.depth.gain.value = -clamp(d.amt, 0, 1); s.det.slow.frequency.value = 14 * 0.12 ** clamp(d.rel, 0, 1); }
     };
-    set(g.beatStrip, auditionLanes ? { ...v.beat, mute: false } : v.beat);
-    for (const t of v.tracks) { const s = g.strips.get(t.id); if (s) set(s, t); }
-    set(g.strips.get('chops')!, auditionLanes ? { ...v.chops, mute: false } : v.chops);
-    g.out.gain.value = v.master;
+    set(g.beatStrip, auditionLanes ? { ...v.beat, mute: false } : v.beat, 'beat');
+    for (const t of v.tracks) { const s = g.strips.get(t.id); if (s) set(s, t, t.id); }
+    set(g.strips.get('chops')!, auditionLanes ? { ...v.chops, mute: false } : v.chops, 'chops');
+    g.pre.gain.value = v.master; g.masterEq?.apply(eqOf(v.masterEq), heard('master'));
   };
 
   // ── Tempo and key changes that keep the sound: each clip is re-timed once per setting ──
+  // One re-timed copy per track and per clip transpose in use on it (most tracks have just one)
   const stretched = useRef(new Map<string, { key: string; buf: AudioBuffer }>());
-  const effSemis = (t: AudioTrack, key: MusicKey | null) => (t.mode === 'speed' ? 0 : t.semis + (t.followKey && key && t.root != null ? keyShiftFull({ root: t.root, minor: t.minor ?? null }, key) : 0));
-  const stretchKey = (t: AudioTrack, at: number, key: MusicKey | null) => `${at}|${t.bpm}|${t.lock}|${effSemis(t, key)}`;
-  const needsWork = (t: AudioTrack, at: number, key: MusicKey | null) => {
+  const slot = (id: string, cs: number) => `${id}|${cs}`;
+  /** Semitones a clip plays at: the track's transpose, the clip's own, and the move to the project key */
+  const effSemis = (t: AudioTrack, key: MusicKey | null, cs = 0) => (t.mode === 'speed' ? 0 : t.semis + cs + (t.followKey && key && t.root != null ? keyShiftFull({ root: t.root, minor: t.minor ?? null }, key) : 0));
+  const stretchKey = (t: AudioTrack, at: number, key: MusicKey | null, cs = 0) => `${at}|${t.bpm}|${t.lock}|${effSemis(t, key, cs)}`;
+  const needsWork = (t: AudioTrack, at: number, key: MusicKey | null, cs = 0) => {
     if (t.mode === 'speed') return false;
     const T = t.lock && t.bpm > 0 ? at / t.bpm : 1;
-    return Math.abs(T - 1) > 1e-4 || effSemis(t, key) !== 0;
+    return Math.abs(T - 1) > 1e-4 || effSemis(t, key, cs) !== 0;
   };
+  const clipSemis = (t: AudioTrack) => [...new Set(t.events.map(e => e.semis ?? 0))];
   const stretchBuffer = (buf: AudioBuffer, speed: number) => {
     const ch = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c));
     const out = stretch(ch, speed, buf.sampleRate);
@@ -261,25 +497,29 @@ export function Studio() {
   };
   /** The buffer and playback rate for a clip at a tempo and key. While a stretch is still being
    *  made it plays sped up for a moment; `sync` makes it now (used for export). */
-  const playable = (t: AudioTrack, at: number, key: MusicKey | null, sync = false): { buf: AudioBuffer; rate: number } => {
+  const playable = (t: AudioTrack, at: number, key: MusicKey | null, sync = false, cs = 0): { buf: AudioBuffer; rate: number } => {
     const T = t.lock && t.bpm > 0 ? at / t.bpm : 1;
     if (t.mode === 'speed') return { buf: t.buffer, rate: T };
-    if (!needsWork(t, at, key)) return { buf: t.buffer, rate: 1 };
-    const P = 2 ** (effSemis(t, key) / 12), k = stretchKey(t, at, key), c = stretched.current.get(t.id);
+    if (!needsWork(t, at, key, cs)) return { buf: t.buffer, rate: 1 };
+    const P = 2 ** (effSemis(t, key, cs) / 12), k = stretchKey(t, at, key, cs), c = stretched.current.get(slot(t.id, cs));
     if (c?.key === k) return { buf: c.buf, rate: P };
-    if (sync) { const buf = stretchBuffer(t.buffer, T / P); stretched.current.set(t.id, { key: k, buf }); return { buf, rate: P }; }
+    if (sync) { const buf = stretchBuffer(t.buffer, T / P); stretched.current.set(slot(t.id, cs), { key: k, buf }); return { buf, rate: P }; }
     return { buf: t.buffer, rate: T };
   };
   useEffect(() => {
-    const todo = tracks.filter(t => needsWork(t, bpm, pkey) && stretched.current.get(t.id)?.key !== stretchKey(t, bpm, pkey));
+    // Copies nobody plays any more (a removed track, a transpose no clip uses) are let go
+    const inUse = new Set(tracks.flatMap(t => clipSemis(t).map(cs => slot(t.id, cs))));
+    for (const k of stretched.current.keys()) if (!inUse.has(k)) stretched.current.delete(k);
+    const todo = tracks.flatMap(t => clipSemis(t).map(cs => ({ t, cs }))).filter(({ t, cs }) => needsWork(t, bpm, pkey, cs) && stretched.current.get(slot(t.id, cs))?.key !== stretchKey(t, bpm, pkey, cs));
     if (!todo.length) return;
     let cancelled = false, started = false;
     const timer = setTimeout(async () => {
-      started = true; setBusy(`Fitting ${todo.length === 1 ? todo[0].name : `${todo.length} clips`} to ${bpm} BPM${pkey ? ` in ${keyLabel(pkey, false)}` : ''}…`);
-      for (const t of todo) {
+      const names = [...new Set(todo.map(x => x.t.name))];
+      started = true; setBusy(`Fitting ${names.length === 1 ? names[0] : `${names.length} tracks`} to ${bpm} BPM${pkey ? ` in ${keyLabel(pkey, false)}` : ''}…`);
+      for (const { t, cs } of todo) {
         await new Promise(r => setTimeout(r, 0));
         if (cancelled) return;
-        playable(t, bpm, pkey, true);
+        playable(t, bpm, pkey, true, cs);
       }
       setBusy(''); setStretchTick(n => n + 1);
     }, 250);
@@ -306,8 +546,9 @@ export function Studio() {
   function playChop(ctx: BaseAudioContext, g: Graph, i: number, t: number, dur: number | null, kit: ChopKit, buf: AudioBuffer, sources?: Set<AudioBufferSourceNode>) {
     const pk = pkOf(live.current), follow = kit.followKey !== false && pk && kit.root != null ? keyShiftFull({ root: kit.root, minor: kit.minor ?? null }, pk) : 0;
     const pad = kit.pads[i] ?? newPad(), { start, end } = sliceOf(kit, i), rate = 2 ** ((pad.semis + follow) / 12);
-    const len = (end - start) / rate, play = dur == null ? len : Math.min(len, dur * 0.94);
+    const len = (end - start) / rate, play = dur == null ? len : Math.min(len, dur * 0.94), strip = g.strips.get('chops')!;
     if (play <= 0.005) return;
+    t = Math.max(0, t - strip.late);
     if (kit.mono && g.chop.last && g.chop.last.t <= t) {
       const last = g.chop.last;
       last.gain.gain.cancelScheduledValues(t); last.gain.gain.setTargetAtTime(0, t, 0.004);
@@ -315,10 +556,12 @@ export function Studio() {
     }
     const src = ctx.createBufferSource(), gn = ctx.createGain();
     src.buffer = pad.rev ? revOf(buf) : buf; src.playbackRate.value = rate;
-    gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(pad.gain, t + 0.003);
-    gn.gain.setValueAtTime(pad.gain, t + Math.max(0.004, play - 0.008)); gn.gain.linearRampToValueAtTime(0, t + play);
-    src.connect(gn).connect(g.strips.get('chops')!.g);
-    src.start(t, pad.rev ? buf.duration - end : start); src.stop(t + play + 0.01);
+    // The pad's own attack and release (a few milliseconds each when they are at zero, so it never clicks)
+    const env = padEnv(pad, len, play);
+    gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(env.top, t + env.up);
+    gn.gain.setValueAtTime(env.top, t + env.down); gn.gain.linearRampToValueAtTime(0, t + env.end);
+    src.connect(gn).connect(strip.input);
+    src.start(t, pad.rev ? buf.duration - end : start); src.stop(t + env.end + 0.01);
     g.chop.last = { src, gain: gn, t };
     if (sources) {
       sources.add(src); src.onended = () => sources.delete(src);
@@ -333,30 +576,88 @@ export function Studio() {
     if (clicks) for (let q = 0; q < 4; q++) click(ctx, ctx.destination, t + q * step * 4, q === 0);
     const be = evAt(v.beat.events, b);
     if (be) {
-      const half = ((b - be.start + (be.off ?? 0)) % 2) as 0 | 1;
-      for (const h of barHits(v.pattern, half, { swing: v.swing, humanize: v.humanize, roll: v.roll, seed: b + 1 })) {
-        playHit(ctx, g.lanes[h.lane], h.lane, Math.max(t, t + h.at * step + h.jitter), h.vel, v.samples[h.lane]?.buffer);
+      for (const h of barHits(v.pattern, phase(b, be, patternBars(v.pattern)), { swing: v.swing, humanize: v.humanize, roll: v.roll, seed: b + 1 })) {
+        playHit(ctx, g.lanes[h.lane], h.lane, Math.max(0, Math.max(t, t + h.at * step + h.jitter) - g.beatStrip.late), h.vel, v.samples[h.lane]?.buffer);
       }
     }
     const ce = evAt(v.chops.events, b), kit = v.chopKit, cbuf = kit ? v.tracks.find(x => x.id === kit.srcId)?.buffer : undefined;
     if (ce && kit && cbuf) {
-      const half = ((b - ce.start + (ce.off ?? 0)) % 2) as 0 | 1;
+      const half = phase(b, ce, 2) as 0 | 1;
       for (const h of chopHits(v.chopSteps, half, v.swing)) if (h.pad < kit.marks.length) playChop(ctx, g, h.pad, t + h.at * step, h.len == null ? null : h.len * step, kit, cbuf, sources);
     }
     const passEnd = Math.min(v.bars, v.loopOn ? v.region.start + v.region.len : v.bars);
     for (const tr of v.tracks) {
-      const ev = evAt(tr.events, b), s = g.strips.get(tr.id);
-      if (!ev || !s || !(b === ev.start || pass)) continue;
-      const { buf, rate } = playable(tr, v.bpm, pkOf(v), sync);
-      let off = (b - ev.start + (ev.off ?? 0)) * barSec * rate;
-      if (tr.loop) off %= buf.duration; else if (off >= buf.duration) continue;
-      const end = Math.min(ev.start + ev.len, passEnd);
-      if (end <= b) continue;
-      const src = ctx.createBufferSource();
-      src.buffer = buf; src.playbackRate.value = rate; src.loop = tr.loop;
-      src.connect(s.g); src.start(t, off); src.stop(t + (end - b) * barSec);
-      if (sources) { sources.add(src); src.onended = () => sources.delete(src); }
+      const s = g.strips.get(tr.id);
+      if (!s) continue;
+      // Audio and instrument clips can start and stop inside a bar, so one bar can hold several of them
+      for (const ev of evsIn(tr.events, b, b + 1)) {
+        // `from` is where this clip is picked up in this bar: its own start, or the bar line if it is already running
+        const end = Math.min(ev.start + ev.len, passEnd), from = Math.max(b, ev.start);
+        if (end <= from) continue;
+        const at0 = Math.max(0, t + (from - b) * barSec - s.late);
+        if (tr.inst) {
+          // An instrument plays its pattern bar by bar, so a note you change is heard the next time round
+          const inst = tr.inst, sample = inst.kind === 'sampler' ? v.tracks.find(x => x.id === inst.srcId)?.buffer : undefined, fd = fadesOf(ev);
+          let into: AudioNode = s.input;
+          if (fd.fi || fd.fo) {
+            let m = instFades.get(g); if (!m) instFades.set(g, (m = new Map()));
+            const key = `${tr.id}:${ev.start}`; let cg = m.get(key);
+            if (!cg || ev.start >= b || pass) { cg = ctx.createGain(); cg.connect(s.input); m.set(key, cg); clipEnvelope(cg.gain, tr.events, ev, from, end, at0, barSec); }
+            into = cg;
+          }
+          // The pattern runs on from wherever the clip was cut: p0 to p1 is the stretch of it this bar plays
+          const shift = (ev.off ?? 0) - ev.start, p0 = from + shift, p1 = Math.min(b + 1, end) + shift;
+          for (let k = Math.floor(p0 + 1e-9); k < p1 - 1e-9; k++) {
+            for (const x of barNotes(inst, ((k % inst.bars) + inst.bars) % inst.bars)) {
+              const pt = k + x.t / BAR_TICKS;
+              if (pt < p0 - 1e-9 || pt >= p1 - 1e-9) continue;
+              const at = (pt - p0) * barSec;
+              // a note still held when the clip ends is let go there
+              startVoice(ctx, into, inst, x.n + (ev.semis ?? 0), x.v, at0 + at, Math.min((x.len / BAR_TICKS) * barSec, (end - from) * barSec - at), sample);
+            }
+          }
+          continue;
+        }
+        if (!(ev.start >= b || pass)) continue; // it started in an earlier bar and is still playing
+        const { buf, rate } = playable(tr, v.bpm, pkOf(v), sync, ev.semis ?? 0);
+        let off = (from - ev.start + (ev.off ?? 0)) * barSec * rate;
+        if (tr.loop) off = ((off % buf.duration) + buf.duration) % buf.duration; else if (off >= buf.duration) continue; else off = Math.max(0, off);
+        const src = ctx.createBufferSource(), cg = ctx.createGain();
+        src.buffer = buf; src.playbackRate.value = rate; src.loop = tr.loop;
+        src.connect(cg).connect(s.input);
+        // a clip that runs straight into the next one stops exactly there, so the join is never heard twice
+        const runsOn = clipEnvelope(cg.gain, tr.events, ev, from, end, at0, barSec);
+        src.start(at0, off); src.stop(at0 + (end - from) * barSec + (runsOn ? 0 : 0.02));
+        if (sources) { sources.add(src); src.onended = () => sources.delete(src); }
+      }
     }
+  }
+  /** A clip's volume over the bars being scheduled (b to end): its fades, or a few milliseconds of
+   *  fade where it starts and stops so the cut doesn't click. Clips that carry on from each other
+   *  (a split clip) run straight through with no dip: true is returned when this one does at its end. */
+  function clipEnvelope(gain: AudioParam, evs: Ev[], ev: Ev, b: number, end: number, at: number, barSec: number): boolean {
+    const { fi, fo } = fadesOf(ev), p0 = b - ev.start, p1 = end - ev.start, stop = at + (p1 - p0) * barSec, IN = 0.003, OUT = 0.006;
+    const joins = (x: Ev | undefined, y: Ev | undefined) => !!x && !!y && x.start + x.len === y.start && (x.off ?? 0) + x.len === (y.off ?? 0) && (x.semis ?? 0) === (y.semis ?? 0) && !x.fo && !y.fi;
+    try {
+      let inEnd = at;
+      if (fi > 0 && p0 < fi) {
+        const to = Math.min(fi, p1), c = fadeCurve(ev.fic, p0 / fi, to / fi, false);
+        if (p0 > 0) c[0] = 0; // joining mid-fade
+        inEnd = at + (to - p0) * barSec; gain.setValueCurveAtTime(c, at, inEnd - at);
+      } else if (!(p0 === 0 && joins(evs.find(x => x.start + x.len === ev.start), ev))) {
+        inEnd = at + IN; gain.setValueCurveAtTime(new Float32Array([0, 1]), at, IN);
+      }
+      const whole = p1 === ev.len, runsOn = whole && !fo && joins(ev, evs.find(x => x.start === ev.start + ev.len));
+      if (fo > 0 && p1 > ev.len - fo) {
+        const from = Math.max(p0, ev.len - fo), c = fadeCurve(ev.foc, (from - (ev.len - fo)) / fo, (p1 - (ev.len - fo)) / fo, true), startAt = Math.max(inEnd, at + (from - p0) * barSec);
+        c[c.length - 1] = 0;
+        if (stop - startAt > 0.001) gain.setValueCurveAtTime(c, startAt, stop - startAt);
+      } else if (!runsOn && stop - OUT > inEnd) {
+        gain.setValueCurveAtTime(new Float32Array([1, 0]), stop - OUT, OUT);
+      }
+      return runsOn;
+    } catch { gain.cancelScheduledValues(0); gain.value = 1; } // never let a fade stop the clip from playing
+    return false;
   }
 
   // ── Transport ──────────────────────────────────────────────────────────────
@@ -392,8 +693,14 @@ export function Studio() {
     finishRec.current();
     const e = engine.current; if (!e) return;
     clearInterval(e.timer); cancelAnimationFrame(e.raf);
-    e.sources.forEach(s => { try { s.stop(); } catch { } });
-    e.g.bus.disconnect(); // silences drum hits already scheduled
+    // A few milliseconds of fade, then cut: stopping dead mid-wave makes a click
+    const g = e.g, ctx = ctxRef.current, srcs = [...e.sources];
+    const cut = () => { srcs.forEach(s => { try { s.stop(); } catch { } }); g.bus.disconnect(); g.out.disconnect(); }; // also silences drum hits already scheduled
+    if (ctx && ctx.state === 'running') {
+      const now = ctx.currentTime;
+      g.out.gain.cancelScheduledValues(now); g.out.gain.setValueAtTime(1, now); g.out.gain.linearRampToValueAtTime(0, now + 0.012);
+      window.setTimeout(cut, 50);
+    } else cut();
     engine.current = null; setPlaying(false); setStep(-1);
     meters.current.forEach((_, id) => setMeters(id, 0));
     leds.current.forEach(el => { if (el) el.style.opacity = '0.16'; });
@@ -403,10 +710,11 @@ export function Studio() {
 
   /** Play from a bar. `rec` adds a one-bar count-in, keeps the click on and ignores the loop. */
   const start = (fromBar?: number, opts: { rec?: boolean } = {}) => {
-    if (stationPlaying) togglePlay(); // the station and the studio would clash
+
     const v = live.current, ctx = getCtx(), g = buildGraph(ctx, v.tracks.map(t => t.id));
     applyLevels(g);
-    let b = clamp(fromBar ?? cursor, 0, v.bars - 1);
+    g.out.gain.setValueAtTime(0, ctx.currentTime); g.out.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.01);
+    let b = clamp(Math.floor(fromBar ?? cursor), 0, v.bars - 1); // playing starts on the bar line at or before the start position
     const noLoop = !!opts.rec;
     if (v.loopOn && !noLoop && (b < v.region.start || b >= v.region.start + v.region.len)) b = v.region.start;
     const barSec = 240 / v.bpm, countIn = opts.rec ? barSec : 0, t0 = ctx.currentTime + 0.1 + countIn;
@@ -439,10 +747,10 @@ export function Studio() {
         const sc = scrollRef.current;
         if (sc) { const hw = headW.current, x = hw + pos * lv.ppb; if (x > sc.scrollLeft + sc.clientWidth - 40 || x < sc.scrollLeft + hw) sc.scrollLeft = x - hw - 40; }
         const be = evAt(lv.beat.events, Math.floor(pos));
-        const st = be ? ((Math.floor(pos) - be.start) % 2) * 16 + Math.floor((pos % 1) * 16) : -1;
+        const st = be ? phase(Math.floor(pos), be, patternBars(lv.pattern)) * 16 + Math.floor((pos % 1) * 16) : -1;
         if (st !== lastStep) { lastStep = st; setStep(st); }
         const ce = evAt(lv.chops.events, Math.floor(pos));
-        const cs = ce ? ((Math.floor(pos) - ce.start + (ce.off ?? 0)) % 2) * 16 + Math.floor((pos % 1) * 16) : -1;
+        const cs = ce ? phase(Math.floor(pos), ce, 2) * 16 + Math.floor((pos % 1) * 16) : -1;
         if (cs !== lastChop) { lastChop = cs; setChopStep(cs); }
         if (rec.current && sc) sc.style.setProperty('--rec-w', `${Math.max(0, pos - rec.current.bar) * lv.ppb}px`);
       }
@@ -471,6 +779,9 @@ export function Studio() {
         }
       }
       g.strips.forEach((s, id) => read(id, s.m));
+      // How hard each band's compressor is working, for the FX panel
+      const gr = (id: string, s: Graph['beatStrip']) => s.comps.forEach((c, i) => setMeters(`gr:${id}:${i}`, clamp(-c.reduction / 18, 0, 1)));
+      gr('beat', g.beatStrip); g.strips.forEach((s, id) => gr(id, s));
       e.raf = requestAnimationFrame(draw);
     };
     draw();
@@ -478,12 +789,15 @@ export function Studio() {
     return e;
   };
 
-  // ── Recording: one take at a time onto a new track, at the start marker, after a bar of clicks ──
-  type Rec = { stream: MediaStream; src: MediaStreamAudioSourceNode; node: AudioWorkletNode; sink: GainNode; chunks: Float32Array[]; firstFrame: number; startT: number; bar: number; bpm: number; sr: number };
+  // ── Recording: one take at a time, at the start marker, after a bar of clicks. It goes onto the
+  // highlighted track when that one is empty, and onto a new track otherwise. ──
+  type Rec = { into?: string; stream: MediaStream; src: MediaStreamAudioSourceNode; node: AudioWorkletNode; sink: GainNode; chunks: Float32Array[]; firstFrame: number; startT: number; bar: number; bpm: number; sr: number };
   const rec = useRef<Rec | null>(null);
   const workletReady = useRef<Promise<void> | null>(null);
-  const record = async () => {
+  const record = async (target?: unknown) => {
     if (rec.current) { stop(); return; }
+    const picked = live.current.tracks.find(t => t.id === selectedId);
+    const into = typeof target === 'string' ? target : picked?.blank ? picked.id : undefined;
     if (!navigator.mediaDevices?.getUserMedia) { setHint('This browser can’t record. Try Chrome, Edge, Firefox or Safari.'); return; }
     let stream: MediaStream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
@@ -494,17 +808,18 @@ export function Studio() {
       await workletReady.current;
     } catch { workletReady.current = null; stream.getTracks().forEach(t => t.stop()); setHint('This browser can’t record here. Try Chrome, Edge or Firefox.'); return; }
     stop();
-    const bar = clamp(cursor, 0, bars - 1);
+    const bar = clamp(Math.floor(cursor), 0, bars - 1);
     const src = ctx.createMediaStreamSource(stream), node = new AudioWorkletNode(ctx, 'jcr-rec'), sink = ctx.createGain();
     sink.gain.value = 0; src.connect(node).connect(sink).connect(ctx.destination);
-    const r: Rec = { stream, src, node, sink, chunks: [], firstFrame: -1, startT: 0, bar, bpm, sr: ctx.sampleRate };
+    const r: Rec = { into, stream, src, node, sink, chunks: [], firstFrame: -1, startT: 0, bar, bpm, sr: ctx.sampleRate };
     node.port.onmessage = (m: MessageEvent<{ f: number; d: Float32Array }>) => { if (r.firstFrame < 0) r.firstFrame = m.data.f; r.chunks.push(m.data.d); };
     const e = start(bar, { rec: true });
     r.startT = e.t0;
-    rec.current = r; setRecording({ id: 'rec', start: bar });
+    rec.current = r; setRecording({ id: into ?? 'rec', start: bar });
     scrollRef.current?.style.setProperty('--rec-w', '0px');
-    requestAnimationFrame(() => { const sc = scrollRef.current; if (sc) sc.scrollTop = sc.scrollHeight; }); // bring the take's lane into view
-    setHint(`Count-in, then recording from bar ${bar + 1}. Use headphones so the beat doesn’t bleed into the mic. Space or the red button stops.`);
+    if (into) { setSelectedId(into); setReveal({ id: into, bar }); }
+    else requestAnimationFrame(() => { const sc = scrollRef.current; if (sc) sc.scrollTop = sc.scrollHeight; }); // bring the take's lane into view
+    setHint(`Count-in, then recording ${into ? 'onto the empty track ' : ''}from bar ${bar + 1}. Use headphones so the beat doesn’t bleed into the mic. Space or the red button stops.`);
   };
   finishRec.current = () => {
     const r = rec.current, ctx = ctxRef.current; if (!r || !ctx) return;
@@ -517,11 +832,19 @@ export function Studio() {
     const data = new Float32Array(total); let o = 0; for (const c of r.chunks) { data.set(c, o); o += c.length; }
     const buf = new AudioBuffer({ length: total - skip, numberOfChannels: 1, sampleRate: r.sr });
     buf.copyToChannel(data.subarray(skip), 0);
-    const n = live.current.tracks.filter(t => /^Take \d+$/.test(t.name)).length + 1;
-    const id = addTrack(buf, `Take ${n}`, r.bar, { bpm: r.bpm, tempoFrom: 'manual', confidence: 1, lock: true, loop: false, followKey: false, vol: 0.9 });
+    const dest = r.into ? live.current.tracks.find(t => t.id === r.into && t.blank) : undefined;
+    const n = live.current.tracks.filter(t => /^Take \d+$/.test(t.name)).length + 1, label = dest?.name ?? `Take ${n}`;
+    let id: string;
+    if (dest) {
+      // The take fills the empty track it was recorded onto
+      const tempo = live.current.bpm, len = Math.max(1, Math.ceil(buf.duration / (tempo / r.bpm) / (240 / tempo) - 0.01));
+      setBars(b => (r.bar + len > b ? fitBars(r.bar + len) : b));
+      updateTrack(dest.id, { buffer: buf, peaks: peaksOf(buf), bpm: r.bpm, tempoFrom: 'manual', confidence: 1, lock: true, loop: false, followKey: false, blank: false, events: [{ start: r.bar, len: Math.min(len, 128 - r.bar) }] });
+      id = dest.id; setSelectedId(id);
+    } else id = addTrack(buf, label, r.bar, { bpm: r.bpm, tempoFrom: 'manual', confidence: 1, lock: true, loop: false, followKey: false, vol: 0.9 });
     wavBlob(buf).arrayBuffer().then(b => keepAudio(id, b));
-    detectTrackKey(id, buf, `Take ${n}`);
-    setHint(`Take ${n} added at bar ${r.bar + 1}. Split it with S, or drag its edge to trim.`);
+    detectTrackKey(id, buf, label);
+    setHint(`${dest ? `Recorded onto ${label}` : `${label} added`} at bar ${r.bar + 1}. Split it with S, or drag its edge to trim.`);
   };
   /** Keep your own audio in this browser so it is still there after a reload */
   const keepAudio = (id: string, bytes: ArrayBuffer) => putAudio(id, bytes).then(ok => { if (ok) setTracks(ts => ts.map(t => (t.id === id ? { ...t, stored: true } : t))); });
@@ -529,7 +852,15 @@ export function Studio() {
   // ── Key detection: in a worker after import. It only fills a key nobody has set, so a key you
   // picked by hand (or one from the file's ACID chunk or name) is never replaced. ──
   const keyJobs = useRef(new Map<string, Promise<DetectedKey | null>>());
-  const detectTrackKey = (id: string, buffer: AudioBuffer, name: string) => {
+  /** A song was imported and its key is not the project's: offer to make it the project key */
+  const offerKey = (id: string, name: string, key: MusicKey, seconds: number, from: KeyAsk['from'], conf?: number) => {
+    const v = live.current;
+    if (seconds < SONG_SECONDS) return false;
+    if (v.projectKey === key.root && (v.projectMinor == null || key.minor == null || v.projectMinor === key.minor)) return false;
+    setKeyAsk(q => [...q.filter(x => x.id !== id), { id, name, root: key.root, minor: key.minor, conf, from }]);
+    return true;
+  };
+  const detectTrackKey = (id: string, buffer: AudioBuffer, name: string, ask = false) => {
     const job = detectKeyOf(buffer);
     keyJobs.current.set(id, job);
     job.then(k => {
@@ -538,7 +869,12 @@ export function Studio() {
       const fill = <T extends { root?: number | null; keyFrom?: string }>(x: T) => x.keyFrom !== 'manual' && x.root == null;
       setTracks(ts => ts.map(t => (t.id === id && fill(t) ? { ...t, root: k.root, minor: k.minor, keyFrom: 'detected' as const, keyConf: k.confidence } : t)));
       setChopKit(c => (c && c.srcId === id && fill(c) ? { ...c, root: k.root, minor: k.minor, keyFrom: 'detected' as const } : c));
-      setHint(h => `${h && !h.startsWith('Reading') ? `${h} ` : ''}Key of ${name}: ${keyLabel(k)}.`);
+      // A sample that follows the project key says how far it moved; a whole song is offered as the project key
+      const asked = ask && offerKey(id, name, k, buffer.duration, 'detected', k.confidence);
+      const v = live.current, pk = pkOf(v), t = v.tracks.find(x => x.id === id);
+      const sh = !asked && pk && t?.followKey && t.mode !== 'speed' ? keyShiftFull(k, pk) : null, by = Math.abs(sh ?? 0);
+      const fit = sh == null ? '' : sh === 0 ? ' It fits the project key as it is.' : ` It plays ${by} semitone${by > 1 ? 's' : ''} ${sh > 0 ? 'up' : 'down'} to fit the project key, ${keyLabel(pk, false)}.`;
+      setHint(h => `${h && !h.startsWith('Reading') ? `${h} ` : ''}Key of ${name}: ${keyLabel(k)}.${fit}`);
     });
     return job;
   };
@@ -551,6 +887,18 @@ export function Studio() {
   };
   const toggle = () => (engine.current ? stop() : start());
 
+  // A track that was just added (or is being recorded onto) is scrolled into view
+  useEffect(() => {
+    if (!reveal) return;
+    const sc = scrollRef.current, row = sc?.querySelector<HTMLElement>(`[data-lane="${reveal.id}"]`);
+    if (!sc || !row) return; // not on the page yet: this runs again when the tracks change
+    const head = compact ? COMPACT_HEAD : HEAD, top = row.offsetTop, h = row.offsetHeight;
+    if (top - 60 < sc.scrollTop) sc.scrollTop = top - 60;
+    else if (top + h > sc.scrollTop + sc.clientHeight) sc.scrollTop = top + h - sc.clientHeight + 8;
+    if (reveal.bar != null) { const x = reveal.bar * ppb; if (x < sc.scrollLeft || x > sc.scrollLeft + sc.clientWidth - head - ppb) sc.scrollLeft = Math.max(0, x - ppb); }
+    setReveal(null);
+  }, [reveal, tracks]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // When stopped, the playhead rests on the cursor
   useEffect(() => {
     if (playing) return;
@@ -559,8 +907,13 @@ export function Studio() {
   }, [cursor, ppb, playing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Level changes apply at once; anything that changes timing restarts from the current bar
-  useEffect(() => { if (engine.current) applyLevels(engine.current.g); }, [laneVol, lanePan, laneMute, laneSolo, beat, tracks, master]); // eslint-disable-line react-hooks/exhaustive-deps
-  const restartKey = JSON.stringify([bpm, bars, stretchTick, projectKey, projectMinor, loopOn, region, beat.events, tracks.map(t => [t.id, t.bpm, t.lock, t.mode, t.loop, t.semis, t.followKey, t.root, t.minor, t.events])]);
+  useEffect(() => { if (engine.current) applyLevels(engine.current.g); }, [laneVol, lanePan, laneMute, laneSolo, beat, chops, tracks, master, masterEq, eqListen]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Switching a compressor or a sidechain on or off rewires the track, so that restarts too (turning their knobs doesn't).
+  // So does making an EQ band dynamic, or setting one to the middle or the sides.
+  const wiring = (x: Fx) => [!!x.comp?.on, ducking(x) ? [x.duck!.src, x.duck!.bands] : 0, eqWiring(eqOf(x.eq))];
+  /** What decides how the tracks are wired together: a change here means a new audio graph */
+  const graphKey = JSON.stringify([eqWiring(masterEq), wiring(beat), wiring(chops), tracks.map(t => [t.id, wiring(t), trackMono(t, tracks)])]);
+  const restartKey = JSON.stringify([bpm, bars, stretchTick, projectKey, projectMinor, loopOn, region, beat.events, graphKey, tracks.map(t => [t.id, t.bpm, t.lock, t.mode, t.loop, t.semis, t.followKey, t.root, t.minor, t.events])]);
   const firstRun = useRef(true);
   useEffect(() => {
     if (firstRun.current) { firstRun.current = false; return; }
@@ -568,33 +921,139 @@ export function Studio() {
   }, [restartKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Tracks ─────────────────────────────────────────────────────────────────
-  const updateTrack = (id: string, patch: Partial<AudioTrack>) => setTracks(t => t.map(x => (x.id === id ? { ...x, ...patch } : x)));
-  const updateBeat = (patch: Partial<BeatTrack>) => setBeat(b => ({ ...b, ...patch }));
-  const updateChops = (patch: Partial<BeatTrack>) => setChops(c => ({ ...c, ...patch }));
-  const setEvents = (id: string, evs: Ev[]) => { checkpoint(); if (id === 'beat') updateBeat({ events: evs }); else if (id === 'chops') updateChops({ events: evs }); else updateTrack(id, { events: evs }); };
+  /** A change that is only mixing (a fader, a pan, a mute, an effect) goes into Undo */
+  const mixing = (id: string, patch: object) => { const k = Object.keys(patch); if (k.length && k.every(x => (MIX_KEYS as readonly string[]).includes(x))) touch(`${id}:${k.join()}`); };
+  const updateTrack = (id: string, patch: Partial<AudioTrack>) => { mixing(id, patch); setTracks(t => t.map(x => (x.id === id ? { ...x, ...patch } : x))); };
+  const updateInst = (id: string, patch: Partial<Inst> | ((now: Inst) => Partial<Inst>)) => setTracks(t => t.map(x => (x.id === id && x.inst ? { ...x, inst: { ...x.inst, ...(typeof patch === 'function' ? patch(x.inst) : patch) } } : x)));
+  const updateBeat = (patch: Partial<BeatTrack>) => { mixing('beat', patch); setBeat(b => ({ ...b, ...patch })); };
+  const updateChops = (patch: Partial<BeatTrack>) => { mixing('chops', patch); setChops(c => ({ ...c, ...patch })); };
+  const putEvents = (id: string, evs: Ev[]) => { if (id === 'beat') updateBeat({ events: evs }); else if (id === 'chops') updateChops({ events: evs }); else updateTrack(id, { events: evs }); };
+  const setEvents = (id: string, evs: Ev[]) => { checkpoint(); putEvents(id, evs); };
   const removeTrack = (id: string) => {
     if (chopKit?.srcId === id) { setChopKit(null); setHint('That track was the chop sample, so the pads are empty now. Chop another sample to refill them.'); }
-    stretched.current.delete(id); deleteAudio(id); if (clip?.id === id) setClip(null); setTracks(t => t.filter(x => x.id !== id)); if (selectedId === id) setSelectedId('beat'); };
-  const selectTrack = (id: string) => { setSelectedId(id); if (!compact) setDockTab(id === 'beat' ? 'beat' : id === 'chops' ? 'chops' : 'clip'); };
+    deleteAudio(id); setSel(s => s.filter(x => x.id !== id)); setTracks(t => t.filter(x => x.id !== id)); if (selectedId === id) setSelectedId('beat'); };
+  // The bottom panel follows the highlighted track: its drums, its chops or its clip. The Chops and
+  // Mixer tabs stay open and switch to the track instead, so the sampler and the effects stay in sync with it.
+  const selectTrack = (id: string) => {
+    setSelectedId(id);
+    if (!compact) setDockTab(d => (d === 'mixer' ? d : id === 'beat' ? 'beat' : id === 'chops' ? 'chops' : d === 'chops' ? d : 'clip'));
+  };
 
   // Clip editing: split at the start marker (or where it's playing), duplicate, delete
   const eventsOf = (id: string) => (id === 'beat' ? beat.events : id === 'chops' ? chops.events : tracks.find(t => t.id === id)?.events ?? []);
   const splitClip = () => {
-    const at = engine.current ? nowBar.current : cursor, id = clip?.id ?? selectedId ?? 'beat', evs = eventsOf(id), next = split(evs, at);
-    if (next.length === evs.length) { setHint('Put the start marker inside a clip (click the bar numbers), then press S to split it there.'); return; }
-    setEvents(id, next); setClip({ id, start: at }); setHint(`Split at bar ${at + 1}. The second half carries on from where it was cut.`);
+    // Drum and chop clips split on bar lines. Audio and instrument clips split on the Snap grid: at the
+    // start position, or at the grid line nearest the playhead while the song plays.
+    const id = clip?.id ?? selectedId ?? 'beat', fine = id !== 'beat' && id !== 'chops' && snap < 1;
+    const at = engine.current ? (fine ? snapTo(nowPos.current, snap) : nowBar.current) : fine ? cursor : Math.floor(cursor);
+    const evs = eventsOf(id), next = split(evs, at);
+    if (next.length === evs.length) { setHint(`Put the start position inside a clip (click the bar numbers), then press S to split it there.${fine || id === 'beat' || id === 'chops' ? '' : ' Set Snap finer than a bar to cut inside a bar.'}`); return; }
+    setEvents(id, next); setClip({ id, start: at }); setHint(`Split at ${posLabel(at)}. The second half carries on from where it was cut.`);
   };
-  const duplicateClip = () => {
-    if (!clip) { setHint('Click a clip first, then Ctrl+D copies it right after itself.'); return; }
-    const res = duplicate(eventsOf(clip.id), clip.start, 128);
+  const duplicateClip = (ref?: unknown) => {
+    const c = ref && typeof (ref as ClipRef).id === 'string' && typeof (ref as ClipRef).start === 'number' ? ref as ClipRef : clip;
+    if (!c) { setHint('Click a clip first, then Ctrl+D copies it right after itself.'); return; }
+    const res = duplicate(eventsOf(c.id), c.start, 128);
     if (!res) { setHint('The song is at its 128-bar limit.'); return; }
     const end = Math.max(...res.evs.map(e => e.start + e.len));
     if (end > bars) setBars(fitBars(end)); // the song grows to fit, like dragging past the end
-    setEvents(clip.id, res.evs); setClip({ id: clip.id, start: res.at });
+    setEvents(c.id, res.evs); setClip({ id: c.id, start: res.at });
   };
+  /** The selection, without clips that have since been painted over or erased */
+  const selLive = sel.filter(s => eventsOf(s.id).some(e => e.start === s.start));
+  const picked = (id: string, e: Ev) => selLive.some(s => s.id === id && s.start === e.start);
   const deleteClip = () => {
-    if (!clip) return;
-    setEvents(clip.id, eventsOf(clip.id).filter(e => e.start !== clip.start)); setClip(null);
+    if (!selLive.length) return;
+    checkpoint();
+    for (const id of new Set(selLive.map(s => s.id))) putEvents(id, eventsOf(id).filter(e => !picked(id, e)));
+    if (selLive.length > 1) setHint(`${selLive.length} clips deleted. Undo brings them back.`);
+    setSel([]);
+  };
+  const moveSelection = (d: number, refs: ClipRef[] = selLive) => {
+    const on = (id: string, e: Ev) => refs.some(s => s.id === id && s.start === e.start);
+    checkpoint();
+    for (const id of new Set(refs.map(s => s.id))) {
+      const evs = eventsOf(id), moving = evs.filter(e => on(id, e));
+      let rest = evs.filter(e => !on(id, e));
+      for (const m of moving) rest = paint(rest, { ...m, start: m.start + d });
+      putEvents(id, rest);
+    }
+    setSel(refs.map(s => ({ id: s.id, start: s.start + d })));
+  };
+  // Groups: clips tied together select, move and delete as one
+  const groupClips = (refs: ClipRef[] = selLive) => {
+    if (refs.length < 2) { setHint('Select two or more clips first (Shift-click them, or drag a box with the Move tool). Ctrl+G then groups them.'); return; }
+    checkpoint();
+    const n = freeGroup([beat.events, chops.events, ...tracks.map(t => t.events)]);
+    for (const id of new Set(refs.map(s => s.id))) putEvents(id, eventsOf(id).map(e => (refs.some(s => s.id === id && s.start === e.start) ? { ...e, grp: n } : e)));
+    setSel(refs); setHint(`${refs.length} clips grouped: click one and they are all selected, drag one and they all move. Ctrl+Shift+G lets them go.`);
+  };
+  const ungroupClips = (refs: ClipRef[] = selLive) => {
+    const gone = new Set(refs.flatMap(s => { const n = eventsOf(s.id).find(e => e.start === s.start)?.grp; return n ? [n] : []; }));
+    if (!gone.size) { setHint('None of the selected clips is in a group.'); return; }
+    checkpoint();
+    for (const id of ['beat', 'chops', ...tracks.map(t => t.id)]) {
+      const evs = eventsOf(id);
+      if (evs.some(e => e.grp && gone.has(e.grp))) putEvents(id, evs.map(e => { if (!e.grp || !gone.has(e.grp)) return e; const { grp: _g, ...rest } = e; return rest; }));
+    }
+    setHint('Ungrouped. Those clips move on their own again.');
+  };
+
+  // Markers: named places on the ruler. They are part of Undo.
+  const putMarks = (m: Mark[]) => { checkpoint(); setMarks([...m, ...marks.filter(x => x.at >= bars)].sort((a, b) => a.at - b.at)); };
+  const goTo = (pos: number) => { setCursor(pos); if (engine.current) { stop(true); start(pos); } };
+  const addMarker = (where?: number) => {
+    const at = clamp(where ?? (engine.current ? snapTo(heardPos() ?? nowPos.current, snap) : cursor), 0, bars - snap), res = addMark(marks, at);
+    if (!res) { setHint(marks.length >= 99 ? 'A song holds 99 markers. Remove one to add another.' : `There is already a marker at ${posLabel(at)}.`); return; }
+    checkpoint(); setMarks(res.marks);
+    setHint(`Marker ${markLabel(res.marks, res.marks.find(m => m.id === res.id)!)} added at ${posLabel(at)}. Click it to start from there, double-click it to name it, drag it to move it.`);
+  };
+  const jumpMark = (dir: 1 | -1) => {
+    const m = nextMark(marks.filter(x => x.at < bars), engine.current ? nowPos.current - (dir < 0 ? 0.5 : 0) : cursor, dir);
+    if (!m) { setHint(marks.length ? `No marker ${dir > 0 ? 'after' : 'before'} this point.` : 'No markers yet. Press K to drop one, or double-click the strip above the bar numbers.'); return; }
+    goTo(m.at); setHint(`Marker ${markLabel(marks, m)}, ${posLabel(m.at)}.`);
+  };
+
+  // Zoom: the point under the pointer (or the playhead, or the middle of the view) stays where it is on screen
+  const zoomAnchor = useRef<{ pos: number; px: number } | null>(null);
+  const zoomTo = (next: number, clientX?: number) => {
+    const sc = scrollRef.current, now = live.current.ppb, to = clamp(Math.round(next * 100) / 100, PPB_MIN, PPB_MAX);
+    if (sc && to !== now) {
+      const hw = headW.current, room = Math.max(0, sc.clientWidth - hw), at = (engine.current ? nowPos.current : cursor) * now - sc.scrollLeft;
+      const px = clientX != null ? clamp(clientX - sc.getBoundingClientRect().left - hw, 0, room) : at >= 0 && at <= room ? at : room / 2;
+      zoomAnchor.current = { pos: (sc.scrollLeft + px) / now, px };
+    }
+    setPpb(to);
+  };
+  useLayoutEffect(() => {
+    const a = zoomAnchor.current, sc = scrollRef.current; zoomAnchor.current = null;
+    if (a && sc) sc.scrollLeft = Math.max(0, a.pos * ppb - a.px);
+  }, [ppb]);
+  const fitSong = () => {
+    const sc = scrollRef.current; if (!sc) return;
+    zoomAnchor.current = null; setPpb(clamp(Math.floor(((sc.clientWidth - headW.current - 12) / bars) * 100) / 100, PPB_MIN, PPB_MAX)); sc.scrollLeft = 0;
+    setHint('The whole song is on screen. Ctrl + the mouse wheel zooms in on the pointer.');
+  };
+  /** A track's height in the song view. No id: every track. No height: back to the usual one. */
+  const setRowHeight = (id: string | null, h: number | null) => setRowHts(now => {
+    if (id == null) return h == null ? {} : Object.fromEntries(['beat', 'chops', ...live.current.tracks.map(t => t.id)].map(k => [k, h]));
+    const next = { ...now }; if (h == null) delete next[id]; else next[id] = h;
+    return next;
+  });
+  const selectAll = () => {
+    const all = [...beat.events.map(e => ({ id: 'beat', start: e.start })), ...(chopKit ? chops.events.map(e => ({ id: 'chops', start: e.start })) : []), ...tracks.flatMap(t => t.events.map(e => ({ id: t.id, start: e.start })))];
+    setSel(all); setHint(`${all.length} clips selected. Delete removes them, Esc lets go.`);
+  };
+  /** Change the selected audio clips: their own transpose and fades */
+  const audioSel = selLive.filter(s => s.id !== 'beat' && s.id !== 'chops');
+  const updateClips = (patch: Partial<Ev>) => {
+    if (!audioSel.length) return;
+    checkpoint();
+    for (const id of new Set(audioSel.map(s => s.id))) putEvents(id, eventsOf(id).map(e => {
+      if (!picked(id, e)) return e;
+      const n = { ...e, ...patch }, f = fadesOf(n); // fades never run past the clip or into each other
+      return { ...n, fi: f.fi || undefined, fo: f.fo || undefined, semis: n.semis || undefined };
+    }));
   };
 
   /** Add a track with one clip at `bar`, growing the song if the clip runs past the end */
@@ -610,8 +1069,53 @@ export function Studio() {
     setBars(b => (startBar + len > b ? fitBars(startBar + len) : b));
     const id = Math.random().toString(36).slice(2);
     setTracks(t => [...t, { ...base, id, color: TRACK_COLORS[t.length % TRACK_COLORS.length], events: [{ start: startBar, len: Math.min(len, 128 - startBar) }] }]);
-    setSelectedId(id);
+    setSelectedId(id); setReveal({ id, bar: startBar });
     return id;
+  };
+  /** An empty audio track: record a take into it with R or the mic button */
+  const addBlankTrack = (base = 'Audio') => {
+    const used = live.current.tracks.map(t => t.name.match(new RegExp(`^${base} (\\d+)$`))).map(m => (m ? Number(m[1]) : 0));
+    const nm = `${base} ${Math.max(0, ...used) + 1}`, id = Math.random().toString(36).slice(2), buffer = silence();
+    setTracks(t => [...t, {
+      id, name: nm, color: TRACK_COLORS[t.length % TRACK_COLORS.length], buffer, peaks: peaksOf(buffer), bpm: live.current.bpm, tempoFrom: 'none', confidence: 0, root: null, semis: 0, followKey: false,
+      lock: false, mode: 'stretch', loop: false, vol: 0.9, pan: 0, mute: false, solo: false, events: [], blank: true,
+    }]);
+    setSelectedId(id); setReveal({ id });
+    setHint(`${nm} is ready. Put the start marker where the take should begin, then press R or the mic button to record into it.`);
+    return id;
+  };
+  const recordNew = () => record(addBlankTrack('Vocals'));
+  /** An instrument track: notes in a piano roll, played by a built-in sound or by one of your own sounds (`from`) */
+  const addInstTrack = (kind: InstKind = 'sub808', from?: AudioTrack) => {
+    const v = live.current, base = from ? `${from.name} keys`.slice(0, 56) : INSTS[kind].short;
+    const used = v.tracks.filter(t => t.name === base || t.name.startsWith(`${base} `)).length, nm = used ? `${base} ${used + 1}` : base;
+    const id = Math.random().toString(36).slice(2), buffer = silence();
+    const inst: Inst = from ? { ...instDefault('sampler'), srcId: from.id, root: 60 + (from.root ?? 0) } : instDefault(kind);
+    setTracks(t => [...t, {
+      id, name: nm, color: TRACK_COLORS[t.length % TRACK_COLORS.length], buffer, peaks: peaksOf(buffer), bpm: v.bpm, tempoFrom: 'none', confidence: 0, root: null, semis: 0, followKey: false,
+      lock: false, mode: 'stretch', loop: false, vol: 0.8, pan: 0, mute: false, solo: false, events: [{ start: 0, len: v.bars }], inst,
+    }]);
+    setSelectedId(id); setReveal({ id }); setDockTab('clip'); if (compact) setView('clip');
+    setHint(from
+      ? `${nm} plays ${from.name} on the keys${from.root != null ? `, in ${KEY_NAMES[from.root]}` : ' (set the note the sound is in, next to its name)'}. Click the grid to add notes, or play A W S E D F… on the keyboard.`
+      : `${nm} is ready. Click the grid to add notes, or play A W S E D F… on the keyboard. Its clip covers the whole song: trim it on the timeline to choose where it plays.`);
+    return id;
+  };
+  /** A copy of a track right under it: same audio, clips and settings */
+  const duplicateTrack = (id: string) => {
+    const t = live.current.tracks.find(x => x.id === id); if (!t) return;
+    const { buffer, peaks, ...rest } = t, nid = Math.random().toString(36).slice(2);
+    const copy: AudioTrack = { ...(JSON.parse(JSON.stringify(rest)) as typeof rest), buffer, peaks, id: nid, name: `${t.name} copy`.slice(0, 60), solo: false, stored: false };
+    copy.events = copy.events.map(({ grp: _g, ...e }) => e); // the copy's clips are not in the original's groups
+    setTracks(ts => { const i = ts.findIndex(x => x.id === id); return [...ts.slice(0, i + 1), { ...copy, color: TRACK_COLORS[ts.length % TRACK_COLORS.length] }, ...ts.slice(i + 1)]; });
+    // your own audio is kept under the new track too, so the copy is still there after a reload
+    if (!t.src && !t.blank && !t.inst) getAudio(id).then(async b => keepAudio(nid, b ?? await wavBlob(buffer).arrayBuffer()));
+    setSelectedId(nid); setReveal({ id: nid });
+    setHint(`${t.name} duplicated, with its clips and settings. The copy is highlighted.`);
+  };
+  const renameTrack = (id: string) => {
+    setSelectedId(id); setDockTab('clip'); if (compact) setView('clip');
+    setTimeout(() => { const el = document.querySelector<HTMLInputElement>('[data-track-name]'); el?.focus(); el?.select(); }, 80);
   };
 
   const readAudio = async (bytes: Uint8Array) => {
@@ -619,7 +1123,7 @@ export function Studio() {
     return { buffer, acid: readAcid(bytes, buffer.duration) as AcidInfo | null };
   };
 
-  const addFiles = async (files: File[], at = cursor) => {
+  const addFiles = async (files: File[], at = Math.floor(cursor)) => {
     const added: { id: string; buffer: AudioBuffer; bpm: number; name: string; key: MusicKey | null }[] = [];
     const midi = files.filter(isMidi);
     if (midi.length) await importMidi(midi);
@@ -640,10 +1144,11 @@ export function Studio() {
           const { bpm: found, confidence } = detectBpm(mono, buffer.sampleRate);
           id = addTrack(buffer, nm, at, { bpm: found || live.current.bpm, tempoFrom: found ? 'detected' : 'none', confidence, ...key, lock: found > 0, loop: acid?.oneShot ? false : buffer.duration < 30 });
           keepAudio(id, bytes.buffer as ArrayBuffer); added.push({ id, buffer, bpm: found || live.current.bpm, name: nm, key: known });
-          setHint(found ? `${file.name}: ${found} BPM${confidence < 0.15 ? ', worth checking (try ×2 or ÷2 in Clip)' : ''}. It follows your tempo at its own pitch.` : `${file.name}: no clear tempo. Set it in the Clip tab.`);
+          setHint(found ? `${file.name}: ${found} BPM${confidence < 0.15 ? ', worth checking (try ×2 or ÷2 in Clip)' : ''}. It follows your tempo.` : `${file.name}: no clear tempo. Set it in the Clip tab.`);
         }
         // No key in the file: listen for one (one-shots marked in their ACID chunk are skipped)
-        if (root == null && !acid?.oneShot) detectTrackKey(id, buffer, nm);
+        if (known) offerKey(id, nm, known, buffer.duration, 'file');
+        else if (!acid?.oneShot) detectTrackKey(id, buffer, nm, true);
       } catch { setHint(`Couldn’t read ${file.name}. Try a WAV or MP3.`); }
     }
     setBusy('');
@@ -674,7 +1179,7 @@ export function Studio() {
   };
   /** The remix start: drop an acapella, it becomes a muted track and a full set of pads */
   const chopFiles = async (files: File[]) => {
-    const added = await addFiles(files.filter(isAudio), cursor);
+    const added = await addFiles(files.filter(isAudio), Math.floor(cursor));
     const a = added[0]; if (!a) return;
     setTracks(ts => ts.map(t => (t.id === a.id ? { ...t, mute: true } : t)));
     // Find the key on the whole file before slicing, so every pad inherits it
@@ -684,19 +1189,43 @@ export function Studio() {
     makeChops(a.id, a.buffer, a.bpm, a.name, 'transients', 16, w, key);
     setHint(`Chopped ${a.name}${key ? ` (${keyLabel(key)})` : ''} onto the pads. Its full track is muted (unmute it to hear the whole vocal). Drag the slice points to fine-tune.`);
   };
-  const padGraph = useRef<Graph | null>(null);
+  // Pads and instrument keys sound through the song's own tracks (their EQ, effects and levels) when
+  // the song is stopped too. That graph is built when it is first needed and again when the wiring changes.
+  const padGraph = useRef<{ key: string; g: Graph } | null>(null);
+  const idleGraph = (ctx: AudioContext) => {
+    if (padGraph.current?.key !== graphKey) {
+      const old = padGraph.current?.g;
+      if (old) window.setTimeout(() => { old.bus.disconnect(); old.out.disconnect(); }, 3000); // after anything still ringing
+      padGraph.current = { key: graphKey, g: buildGraph(ctx, live.current.tracks.map(t => t.id)) };
+    }
+    applyLevels(padGraph.current.g, live.current, true);
+    return padGraph.current.g;
+  };
+  /** Sound one note of an instrument track now. dur null holds it until the returned function is called. */
+  const playNote = (id: string, midi: number, vel = 0.8, dur: number | null = 0.22) => {
+    const v = live.current, inst = v.tracks.find(x => x.id === id)?.inst, ctx = getCtx();
+    const s = inst ? (engine.current?.g.strips.get(id) ?? idleGraph(ctx).strips.get(id)) : undefined;
+    if (!inst || !s) return () => { };
+    const voice = startVoice(ctx, s.input, inst, midi, vel, ctx.currentTime + 0.003, dur, inst.kind === 'sampler' ? v.tracks.find(x => x.id === inst.srcId)?.buffer : undefined);
+    return () => voice.stop(ctx.currentTime);
+  };
+  /** Where the song is as it is heard, in bars: the screen runs ahead of the speakers by the output delay */
+  const heardPos = () => {
+    const ctx = ctxRef.current; if (!engine.current || !ctx) return null;
+    return nowPos.current - ((ctx.outputLatency || 0) + (ctx.baseLatency || 0)) / (240 / live.current.bpm);
+  };
   const hitPad = (i: number) => {
     const kit = chopKit, buf = kit ? tracks.find(t => t.id === kit.srcId)?.buffer : undefined;
     if (!kit || !buf || i >= kit.marks.length) return;
     const ctx = getCtx(), e = engine.current;
     let g = e?.g;
-    if (!g) { if (!padGraph.current) padGraph.current = buildGraph(ctx, []); g = padGraph.current; applyLevels(g, live.current, true); }
+    if (!g) g = idleGraph(ctx);
     playChop(ctx, g, i, ctx.currentTime + 0.005, null, kit, buf, e?.sources ?? new Set());
     if (padRec && e) {
       // Write it where you heard it: the screen is ahead of your ears by the output latency
       const lat = (ctx.outputLatency || 0) + (ctx.baseLatency || 0), pos = nowPos.current - lat / (240 / bpm), ce = evAt(chops.events, Math.floor(pos));
       if (!ce) { setHint('Paint a Chops clip on the timeline under the playhead to record pads there.'); return; }
-      const at = stepAt(pos - ce.start + (ce.off ?? 0));
+      const at = stepAt(pos - ce.start + (ce.off ?? 0), padSnap);
       checkpoint(); setChopSteps(s => { const n = [...s]; n[at] = { pad: i, rat: 1 }; return n; });
     }
   };
@@ -713,11 +1242,14 @@ export function Studio() {
     }
     return c;
   };
-  const addLoop = async (l: LibLoop, at = cursor) => {
+  /** A library loop's key: stems that play notes follow the project key, drums have no key and stay put */
+  const libKey = (l: LibLoop, acid?: AcidInfo | null): Pick<AudioTrack, 'root' | 'minor' | 'keyFrom'> =>
+    (l.root != null ? { root: l.root, minor: l.minor ?? null, keyFrom: 'library' } : { root: acid?.root ?? null, minor: null });
+  const addLoop = async (l: LibLoop, at = Math.floor(cursor)) => {
     try {
       setBusy(`Adding ${l.kit} ${l.name}…`);
       const { buffer, acid } = await fetchAudio(l.url);
-      addTrack(buffer, `${l.kit} ${l.name}`, at, { bpm: l.bpm, tempoFrom: 'library', confidence: 1, root: acid?.root ?? null, lock: true, loop: true, src: l.url });
+      addTrack(buffer, `${l.kit} ${l.name}`, at, { bpm: l.bpm, tempoFrom: 'library', confidence: 1, ...libKey(l, acid), lock: true, loop: true, src: l.url });
       setHint(`${l.kit} ${l.name} added at bar ${at + 1}. Paint more of it with the Draw tool.`);
     } catch { setHint(`Couldn’t load ${l.name}. Check your connection and try again.`); }
     setBusy('');
@@ -734,10 +1266,10 @@ export function Studio() {
     ];
     const list: SavedTrack[] = saved.libTracks ?? (firstVisit ? starter.map(([stem, events, vol], i) => {
       const l = LOOPS.find(x => x.id === `harbor-static-${stem}`)!;
-      return { id: `starter-${stem}`, name: `${l.kit} ${l.name}`, color: TRACK_COLORS[i % TRACK_COLORS.length], bpm: l.bpm, tempoFrom: 'library' as const, confidence: 1, root: null, semis: 0, followKey: true,
+      return { id: `starter-${stem}`, name: `${l.kit} ${l.name}`, color: TRACK_COLORS[i % TRACK_COLORS.length], bpm: l.bpm, tempoFrom: 'library' as const, confidence: 1, ...libKey(l), semis: 0, followKey: true,
         lock: true, mode: 'stretch' as const, loop: true, vol, pan: 0, mute: false, solo: false, events, src: l.url };
     }) : []);
-    if (firstVisit) setHint('This is a starter song made from the Harbor Static loops. Press Space to hear it, or New to start from nothing.');
+    if (firstVisit) { setProjectKey(5); setProjectMinor(true); setHint('This is a starter song made from the Harbor Static loops, in F minor. Press Space to hear it, or New to start from nothing.'); }
     if (!list.length) return;
     let alive = true;
     (async () => {
@@ -747,7 +1279,10 @@ export function Studio() {
           let buffer: AudioBuffer | null = null;
           if (s.src) buffer = (await fetchAudio(s.src)).buffer;
           else { const bytes = await getAudio(s.id); if (bytes) buffer = await decodeCtx().decodeAudioData(bytes.slice(0)); }
-          if (buffer) out.push({ ...s, buffer, peaks: peaksOf(buffer) });
+          if (!buffer && (s.blank || s.inst)) buffer = silence();
+          // Library loops saved before they carried a key get it now, so they follow the project key
+          const lib = s.src && s.root == null && s.keyFrom !== 'manual' ? LOOPS.find(l => l.url === s.src) : undefined;
+          if (buffer) out.push({ ...s, ...(lib?.root != null ? libKey(lib) : {}), ...(s.inst ? { inst: tidyInst(s.inst) } : {}), buffer, peaks: peaksOf(buffer) });
         } catch { /* skip audio that moved or was cleared */ }
       }
       if (alive && out.length) setTracks(t => [...out, ...t]);
@@ -805,7 +1340,8 @@ export function Studio() {
     checkpoint(); setPattern(res.pattern); setRoll(false);
     if (res.bpm) setBpm(clamp(Math.round(res.bpm), 60, 200));
     setDockTab('beat'); setSelectedId('beat');
-    setHint(`${label}${res.bpm ? ` at ${Math.round(res.bpm)} BPM` : ''}.${res.bars > 2 ? ` Its first 2 bars are in the beat editor (the file is ${res.bars} bars).` : ''}${note ? ` ${note}` : ''}`);
+    const pb = patternBars(res.pattern);
+    setHint(`${label}${res.bpm ? ` at ${Math.round(res.bpm)} BPM` : ''}.${res.bars > 8 ? ` Its first 8 bars are in the beat editor (the file is ${res.bars} bars).` : pb > 2 ? ` The pattern is ${pb} bars long now; the song's length hasn't changed.` : ''}${note ? ` ${note}` : ''}`);
   };
   const loadMidiPattern = async (lp: LibPattern) => {
     try {
@@ -834,12 +1370,13 @@ export function Studio() {
   const newProject = () => {
     stop();
     try { localStorage.removeItem(STORE); localStorage.removeItem('jcr-studio-v1'); } catch { }
-    past.current = []; future.current = []; stretched.current.clear(); clearAudio(); setClip(null);
+    past.current = []; future.current = []; stretched.current.clear(); clearAudio(); setSel([]); setMulti(false);
     setChopKit(null); setChopSteps(emptyChops()); setChops({ vol: 0.9, pan: 0, mute: false, solo: false, events: [] }); setPadRec(false);
     setName(FRESH.name); setPattern(emptyPattern()); setBpm(FRESH.bpm); setSwing(FRESH.swing); setHumanize(FRESH.humanize); setRoll(FRESH.roll);
     setBars(FRESH.bars); setLaneVol(fullLanes(0.8)); setLanePan(fullLanes(0)); setLaneMute(fullLanes(false)); setLaneSolo(fullLanes(false));
     setBeat({ vol: 0.9, pan: 0, mute: false, solo: false, events: [{ start: 0, len: FRESH.bars }] });
-    setTracks([]); setProjectKey(null); setProjectMinor(null); setLoopOn(false); setRegion({ start: 0, len: 4 }); setCursor(0); setMaster(1);
+    setTracks([]); setProjectKey(null); setProjectMinor(null); setLoopOn(false); setRegion({ start: 0, len: 4 }); setCursor(0); setMaster(1); setMasterEq(eqDefault()); setFxMaster(false);
+    setMarks([]); setRowHts({}); setSnap(1);
     setSamples(s => Object.fromEntries(Object.entries(s).filter(([, v]) => v?.from === 'kit')));
     setSelectedId('beat'); setDockTab('beat'); setConfirmNew(false);
     fileHandle.current = null; setLinkedFile(null); deleteMeta('projectFile');
@@ -871,8 +1408,8 @@ export function Studio() {
   /** The song plus every track's own audio (as imported, or recorded) packed into one file */
   const projectBytes = async () => {
     const s = savedNow(), audio: Record<string, Uint8Array> = {};
-    for (const t of tracks.filter(x => !x.src)) audio[t.id] = new Uint8Array((await getAudio(t.id)) ?? (await wavBlob(t.buffer).arrayBuffer()));
-    s.libTracks = tracks.filter(t => t.src || audio[t.id]).map(({ buffer: _b, peaks: _p, ...rest }) => (audio[rest.id] ? { ...rest, stored: true } : rest));
+    for (const t of tracks.filter(x => !x.src && !x.inst)) audio[t.id] = new Uint8Array((await getAudio(t.id)) ?? (await wavBlob(t.buffer).arrayBuffer())); // an instrument has no audio of its own
+    s.libTracks = tracks.filter(t => t.src || t.inst || audio[t.id]).map(({ buffer: _b, peaks: _p, ...rest }) => (audio[rest.id] ? { ...rest, stored: true } : rest));
     return packProject(s as unknown as Record<string, unknown>, audio);
   };
   const latestBytes = useRef(projectBytes); latestBytes.current = projectBytes;
@@ -955,10 +1492,10 @@ export function Studio() {
     const v = live.current, from = v.loopOn ? v.region.start : 0, to = Math.min(v.bars, v.loopOn ? v.region.start + v.region.len : v.bars), barSec = 240 / v.bpm;
     setBusy(`Rendering bars ${from + 1} to ${to}…`);
     await new Promise(r => setTimeout(r, 30));
-    const ctx = new OfflineAudioContext(2, Math.ceil(((to - from) * barSec + 1.5) * 44100), 44100), g = buildGraph(ctx, v.tracks.map(t => t.id));
-    applyLevels(g, v);
-    for (let b = from; b < to; b++) scheduleBar(ctx, g, b, (b - from) * barSec, b === from, v, true);
-    saveFile(wavBlob(await ctx.startRendering()), `${fileBase}-${v.bpm}bpm.wav`);
+    const ctx = new OfflineAudioContext(2, Math.ceil(((to - from) * barSec + 1.5 + LEAD) * 44100), 44100), g = buildGraph(ctx, v.tracks.map(t => t.id), false, v);
+    applyLevels(g, v, false, null);
+    for (let b = from; b < to; b++) scheduleBar(ctx, g, b, LEAD + (b - from) * barSec, b === from, v, true);
+    saveFile(wavBlob(trimStart(await ctx.startRendering(), LEAD)), `${fileBase}-${v.bpm}bpm.wav`);
     setBusy(''); setHint(`Saved ${fileBase}-${v.bpm}bpm.wav (bars ${from + 1} to ${to}).`);
   };
   /** Every track as its own WAV, same length and start, no master processing: ready for a mix engineer or another DAW */
@@ -969,17 +1506,17 @@ export function Studio() {
       setBusy(`Rendering stem ${i + 1} of ${stems.length}: ${st.name}…`);
       await new Promise(r => setTimeout(r, 30));
       const only = { ...v, beat: st.id === 'beat' ? { ...v.beat, mute: false, solo: false } : { ...v.beat, events: [] }, chops: st.id === 'chops' ? { ...v.chops, mute: false, solo: false } : { ...v.chops, events: [] },
-        // the chop stem needs its source track's audio, but not the track itself playing
-        tracks: v.tracks.filter(t => t.id === st.id || (st.id === 'chops' && t.id === v.chopKit?.srcId)).map(t => ({ ...t, mute: false, solo: false, events: t.id === st.id ? t.events : [] })) };
-      const ctx = new OfflineAudioContext(2, Math.ceil(((to - from) * barSec + 2.5) * 44100), 44100), g = buildGraph(ctx, only.tracks.map(t => t.id), true);
-      applyLevels(g, only);
-      for (let b = from; b < to; b++) scheduleBar(ctx, g, b, (b - from) * barSec, b === from, only, true);
-      saveFile(wavBlob(await ctx.startRendering()), `${fileBase}-${String(i + 1).padStart(2, '0')}-${slug(st.name) || 'track'}-${v.bpm}bpm.wav`);
+        // the chop stem needs its source track's audio, and so does an instrument that plays one of your sounds, but not the track itself playing
+        tracks: v.tracks.filter(t => t.id === st.id || (st.id === 'chops' && t.id === v.chopKit?.srcId) || t.id === v.tracks.find(x => x.id === st.id)?.inst?.srcId).map(t => ({ ...t, mute: false, solo: false, events: t.id === st.id ? t.events : [] })) };
+      const ctx = new OfflineAudioContext(2, Math.ceil(((to - from) * barSec + 2.5 + LEAD) * 44100), 44100), g = buildGraph(ctx, only.tracks.map(t => t.id), true, only);
+      applyLevels(g, only, false, null);
+      for (let b = from; b < to; b++) scheduleBar(ctx, g, b, LEAD + (b - from) * barSec, b === from, only, true);
+      saveFile(wavBlob(trimStart(await ctx.startRendering(), LEAD)), `${fileBase}-${String(i + 1).padStart(2, '0')}-${slug(st.name) || 'track'}-${v.bpm}bpm.wav`);
       await new Promise(r => setTimeout(r, 400)); // give the browser a moment to start each download
     }
     setBusy(''); setHint(`Saved ${stems.length} stems, bars ${from + 1} to ${to}. Each starts at the same point, so they line up in any DAW.`);
   };
-  const exportMidi = () => saveFile(new Blob([toMidi(pattern, bpm, { loops: Math.max(1, bars / 2), swing, roll })], { type: 'audio/midi' }), `${fileBase}-${bpm}bpm.mid`);
+  const exportMidi = () => saveFile(new Blob([toMidi(pattern, bpm, { loops: Math.max(1, Math.round(bars / patternBars(pattern))), swing, roll })], { type: 'audio/midi' }), `${fileBase}-${bpm}bpm.mid`);
   const exportAcid = async (t: AudioTrack) => {
     const bytes = new Uint8Array(await wavBlob(t.buffer).arrayBuffer());
     const out = withAcid(bytes, { tempo: t.bpm, beats: Math.round((t.buffer.duration * t.bpm) / 60), root: t.root, oneShot: !t.loop });
@@ -1009,20 +1546,44 @@ export function Studio() {
       if (mod && k === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
       if (mod && k === 'y') { ev.preventDefault(); redo(); return; }
       if (mod && k === 'd') { ev.preventDefault(); duplicateClip(); return; }
-      if (ev.code === 'Space' && tag !== 'BUTTON' && el?.getAttribute('role') !== 'slider') { ev.preventDefault(); toggle(); return; }
+      if (mod && k === 'g') { ev.preventDefault(); if (ev.shiftKey) ungroupClips(); else groupClips(); return; }
+      if (mod && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !el?.closest('[data-piano]')) { ev.preventDefault(); jumpMark(ev.key === 'ArrowLeft' ? -1 : 1); return; }
+      // Space is always play and stop, even with a button or a step in focus (Enter still presses buttons)
+      if (ev.code === 'Space') { ev.preventDefault(); if (!ev.repeat) toggle(); return; }
+      if (mod && k === 'a') { ev.preventDefault(); selectAll(); return; }
       if (el?.closest('[data-chops]') && PAD_KEYS.includes(k) && !mod) return; // the pads have the keyboard
+      if (el?.closest('[data-piano]') && !mod && k.length === 1 && k !== ' ') return; // so does the piano roll: letters are notes there, never song shortcuts
       if (el?.getAttribute('aria-pressed') !== null && el?.closest('[data-beat-grid]')) return; // T on a step is a triplet switch
       if (mod) return;
-      if (ev.key === 'Delete' || ev.key === 'Backspace') { if (clip) { ev.preventDefault(); deleteClip(); } return; }
-      if (ev.key === 'Escape') { setClip(null); return; }
+      if (ev.key === 'Delete' || ev.key === 'Backspace') { if (selLive.length) { ev.preventDefault(); deleteClip(); } return; }
+      if (ev.key === 'Escape') { setSel([]); return; }
       if (k === 's') { splitClip(); return; }
       if (k === 'r') { record(); return; }
       if (k === 'm') { setMetronome(x => !x); return; }
-      if (k === 'd') setTool('draw'); else if (k === 'v') setTool('select'); else if (k === 'e') setTool('erase');
+      if (k === 'k') { addMarker(); return; }
+      if (ev.key === '=' || ev.key === '+') { zoomTo(ppb * 1.4); return; }
+      if (ev.key === '-' || ev.key === '_') { zoomTo(ppb / 1.4); return; }
+      if (k === 'd') setTool('draw'); else if (k === 'v') setTool('select'); else if (k === 'e') setTool('erase'); else if (k === 'h') setTool('hand');
       else if (k === 'l') setLoopOn(x => !x); else if (ev.key === 'Home') setCursor(0);
     };
-    window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
+    // A focused button "clicks" when Space is let go: stop that, so Space never flips a step or a switch
+    const onKeyUp = (ev: KeyboardEvent) => {
+      const tag = (ev.target as HTMLElement)?.tagName;
+      if (ev.code === 'Space' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') ev.preventDefault();
+    };
+    window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKeyUp);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKeyUp); };
   });
+
+  /** A track's spectrum right now, for the drawing behind its EQ curve; null while nothing plays */
+  const specBuf = useRef<Float32Array | null>(null);
+  const readSpectrum = useCallback((id: string) => {
+    const g = engine.current?.g, spec = g ? (id === 'master' ? g.masterEq?.spec : id === 'beat' ? g.beatStrip.spec : g.strips.get(id)?.spec) : undefined;
+    if (!spec) return null;
+    const db = (specBuf.current ??= new Float32Array(spec.frequencyBinCount));
+    spec.getFloatFrequencyData(db);
+    return { db, sr: spec.context.sampleRate };
+  }, []);
 
   // ── Dock resize ────────────────────────────────────────────────────────────
   const dockDrag = (e: React.PointerEvent) => {
@@ -1037,21 +1598,21 @@ export function Studio() {
   const strips: Strip[] = [
     { id: 'beat', name: 'Beat', color: '#B44DFF', ...beat, set: x => updateBeat(x) },
     ...(chopKit ? [{ id: 'chops', name: 'Chops', color: '#FF4FA3', ...chops, set: (x: Partial<BeatTrack>) => updateChops(x) }] : []),
-    ...tracks.map(t => ({ id: t.id, name: t.name, color: t.color, vol: t.vol, pan: t.pan, mute: t.mute, solo: t.solo, filter: t.filter, verb: t.verb, set: (x: Partial<AudioTrack>) => updateTrack(t.id, x) })),
+    ...tracks.map(t => ({ id: t.id, name: t.name, color: t.color, vol: t.vol, pan: t.pan, mute: t.mute, solo: t.solo, filter: t.filter, verb: t.verb, eq: t.eq, comp: t.comp, duck: t.duck, mono: trackMono(t, tracks), set: (x: Partial<AudioTrack>) => updateTrack(t.id, x) })),
   ];
   const status = busy || hint || (compact
     ? ({
-        song: 'Press play. Move: tap a clip, then drag it. Draw paints clips with your finger. The tool bar splits, copies and deletes the selected clip.',
+        song: 'Press play. Move: tap a clip, then drag it. Draw paints clips with your finger. Multi lets you tap several clips to delete or move together.',
         beat: 'Pick a drum, then tap the grid. Triplet buttons turn a beat into three quick hits.',
         chops: 'Load a sample, press Chop, then tap the pads. Rec pads writes what you play into the pattern.',
         sounds: 'Tap a loop to hear it, then add it to the song.',
-        mixer: 'Levels, filter and reverb for every track.',
-        clip: 'Tempo, key and transpose for the selected track.',
+        mixer: 'Levels, filter and reverb for every track. Tap FX on a track for its EQ, compressor and sidechain.',
+        clip: selTrack?.inst ? 'Tap the grid to add a note, drag a note to move it. The sound, its attack and release, the grid and Quantize are above the notes.' : 'Tempo, key and transpose for the selected track, and fades for the selected clip.',
       } as Record<string, string>)[view] ?? ''
-    : 'Space plays. D paints clips, V moves and resizes, E erases. Click a clip, then S splits it at the marker, Ctrl+D duplicates, Delete removes. R records, M is the click, L loops.');
+    : 'Space plays. D paints and stretches clips, V moves them and drags a box to select several, E erases, H drags the view. Click a clip: S splits it at the start position, Ctrl+D duplicates, Delete removes, Ctrl+G groups the selected ones. K drops a marker, Ctrl + wheel zooms. Right-click a track or a clip for more.');
   const sq = compact ? 'w-10 h-10' : 'w-8 h-8';
-  const toolButton = (id: Tool, label: string, key: string, Icon: typeof Pencil) => (
-    <button onClick={() => setTool(id)} aria-pressed={tool === id} aria-label={`${label} tool (${key})`} title={`${label} (${key})`}
+  const toolButton = (id: Tool, label: string, key: string, Icon: typeof Pencil, tip = label) => (
+    <button onClick={() => setTool(id)} aria-pressed={tool === id} aria-label={`${label} tool (${key})`} title={`${tip} (${key})`}
       className={`${sq} shrink-0 rounded-md flex items-center justify-center`} style={{ background: tool === id ? C.accent : C.raised, border: `1px solid ${tool === id ? C.accent : C.line}`, color: tool === id ? '#fff' : C.dim }}>
       <Icon className="w-3.5 h-3.5" aria-hidden="true" />
     </button>
@@ -1076,7 +1637,10 @@ export function Studio() {
   const clipTools = <>
     <button onClick={splitClip} aria-label="Split the clip at the marker (S)" title="Split the clip at the marker (S)" className={`${sq} shrink-0 rounded-md flex items-center justify-center hover:bg-[#251C37]`} style={toolStyle}><Scissors className="w-3.5 h-3.5" aria-hidden="true" /></button>
     <button onClick={duplicateClip} aria-label="Duplicate the selected clip (Ctrl+D)" title="Duplicate the selected clip (Ctrl+D)" className={`${sq} shrink-0 rounded-md flex items-center justify-center hover:bg-[#251C37]`} style={toolStyle}><Copy className="w-3.5 h-3.5" aria-hidden="true" /></button>
-    {compact && <button onClick={deleteClip} disabled={!clip} aria-label="Delete the selected clip" className={`${sq} shrink-0 rounded-md flex items-center justify-center disabled:opacity-40`} style={toolStyle}><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></button>}
+    <button onClick={deleteClip} disabled={!selLive.length} aria-label={selLive.length > 1 ? `Delete the ${selLive.length} selected clips (Delete)` : 'Delete the selected clip (Delete)'} title={selLive.length > 1 ? `Delete the ${selLive.length} selected clips (Delete)` : 'Delete the selected clip (Delete)'}
+      className={`${sq} shrink-0 rounded-md flex items-center justify-center hover:bg-[#251C37] disabled:opacity-40`} style={toolStyle}><Trash2 className="w-3.5 h-3.5" aria-hidden="true" /></button>
+    <button onClick={() => addMarker()} aria-label="Add a marker (K)" title="Add a marker at the start position, or where the song is playing (K)" className={`${sq} shrink-0 rounded-md flex items-center justify-center hover:bg-[#251C37]`} style={toolStyle}><Flag className="w-3.5 h-3.5" aria-hidden="true" /></button>
+    {compact && <Toggle on={multi} onClick={() => { setMulti(m => !m); setHint(multi ? '' : 'Multi is on: tap clips to add them to the selection, then delete or drag them together.'); }} label="Select several clips" color={C.lcd}>Multi{selLive.length > 1 ? ` ${selLive.length}` : ''}</Toggle>}
   </>;
   const backBtn = <button onClick={() => { stop(); setCursor(loopOn ? region.start : 0); }} aria-label="Go to the start" title="Go to the start (Home)" className={`${compact ? 'w-10 h-11' : 'w-8 h-9'} shrink-0 rounded-md flex items-center justify-center hover:bg-[#251C37]`} style={toolStyle}><SkipBack className="w-3.5 h-3.5" aria-hidden="true" /></button>;
   const playBtn = (
@@ -1086,7 +1650,7 @@ export function Studio() {
     </button>
   );
   const recBtn = (
-    <button onClick={record} aria-pressed={!!recording} aria-label={recording ? 'Stop recording' : 'Record from the microphone (R)'} title={recording ? 'Stop recording' : 'Record a take from the microphone at the marker (R)'}
+    <button onClick={record} aria-pressed={!!recording} aria-label={recording ? 'Stop recording' : 'Record from the microphone (R)'} title={recording ? 'Stop recording' : 'Record a take from the microphone at the marker (R). It goes onto the highlighted track when that one is empty, and onto a new track otherwise.'}
       className={`${compact ? 'w-11 h-11' : 'w-9 h-9'} shrink-0 rounded-md flex items-center justify-center`} style={{ background: recording ? '#FF3355' : C.raised, border: `1px solid ${recording ? '#FF3355' : C.line}` }}>
       <Mic className="w-3.5 h-3.5" aria-hidden="true" style={{ color: recording ? '#fff' : '#FF5577' }} />
     </button>
@@ -1105,12 +1669,88 @@ export function Studio() {
       </div>
     </div>
   );
+  const [bpmText, setBpmText] = useState<string | null>(null);
+  const tempoDrag = useRef<{ y: number; bpm: number; moved: boolean } | null>(null);
+  /** Set the project key and say which tracks moved, so a change is never silent */
+  const pickKey = (val: string) => {
+    const [r, m] = val.split(':');
+    applyKey(r === '' ? null : Number(r), m == null ? null : m === 'm');
+  };
+  const applyKey = (root: number | null, minor: boolean | null) => {
+    setProjectKey(root); setProjectMinor(minor);
+    if (root == null) { setHint('No project key: every track plays at its own pitch.'); return; }
+    const n = tracks.filter(t => t.followKey && t.root != null && t.mode !== 'speed').length, still = tracks.length - n;
+    setHint(`Project key: ${keyLabel({ root, minor })}. ${n ? `${n} track${n > 1 ? 's' : ''} with a key move${n > 1 ? '' : 's'} to it` : 'No track has a key set, so nothing is transposed yet'}${still ? `. ${still} with no key (drums, or Follow key off) stay${still > 1 ? '' : 's'} put: set a key in the Clip tab to make a track follow` : ''}.`);
+  };
+  // ── The offer made when a song is imported: make its key the project's, or move the song ──
+  const ask = keyAsk.find(a => tracks.some(t => t.id === a.id)) ?? null;
+  const answerKey = (use: boolean) => {
+    if (!ask) return;
+    const song: MusicKey = { root: ask.root, minor: ask.minor };
+    setKeyAsk(q => q.filter(x => x.id !== ask.id));
+    if (ask.edited) updateTrack(ask.id, { root: ask.root, minor: ask.minor, keyFrom: 'manual' });
+    if (use) {
+      setProjectKey(ask.root); setProjectMinor(ask.minor);
+      setHint(`Project key: ${keyLabel(song)}, from ${ask.name}. Loops and samples that have a key, like an 808, now play in it.`);
+    } else if (pkey) {
+      const sh = keyShiftFull(song, pkey), by = Math.abs(sh);
+      setHint(sh ? `${ask.name} plays ${by} semitone${by > 1 ? 's' : ''} ${sh > 0 ? 'up' : 'down'} to fit ${keyLabel(pkey, false)}. Turn off Follow key in the Clip tab to hear it at its own pitch.` : `${ask.name} fits ${keyLabel(pkey, false)} as it is.`);
+    } else setHint('No project key: every track plays at its own pitch. You can set one from the key box at any time.');
+  };
+  const keyCard = ask && (() => {
+    const song: MusicKey = { root: ask.root, minor: ask.minor }, sh = pkey ? keyShiftFull(song, pkey) : 0, by = Math.abs(sh);
+    const source = ask.edited ? 'set by you' : ask.from === 'file' ? 'from the file' : ask.conf != null && ask.conf < 0.65 ? 'detected, worth checking' : 'detected from the audio';
+    return (
+      <div role="dialog" aria-label="Use this song’s key for the remix" data-key-offer=""
+        className={`absolute z-40 ${compact ? 'left-2 right-2 top-14' : 'right-3 top-14 w-[400px]'} p-3.5 rounded-xl flex flex-col gap-3 text-xs`}
+        style={{ background: C.panel, border: `1px solid ${C.lcd}`, boxShadow: '0 16px 40px rgba(0,0,0,0.7)' }}
+        onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setKeyAsk(q => q.filter(x => x.id !== ask.id)); } }}>
+        <div className="flex items-start gap-2">
+          <div className="flex-1 min-w-0">
+            <h2 className="text-sm font-bold text-white break-words">Match the project to {ask.name}?</h2>
+            <p className="mt-1 text-[#A99DBF]">{pkey ? `The project is in ${keyLabel(pkey)}.` : 'The project has no key yet.'} Pick one key for the remix, and the 808s, loops and samples you add will play in it.</p>
+          </div>
+          <button onClick={() => setKeyAsk(q => q.filter(x => x.id !== ask.id))} aria-label="Close" className="w-8 h-8 shrink-0 rounded-md flex items-center justify-center" style={toolStyle}><X className="w-4 h-4" aria-hidden="true" /></button>
+        </div>
+        <label className="flex flex-wrap items-center gap-2 text-xs text-[#A99DBF]">This song is in
+          <select value={ask.minor == null ? `${ask.root}` : `${ask.root}:${ask.minor ? 'm' : 'M'}`} aria-label="Key of the imported song"
+            onChange={e => { const [r, m] = e.target.value.split(':'); setKeyAsk(q => q.map(x => (x.id === ask.id ? { ...x, root: Number(r), minor: m == null ? null : m === 'm', edited: true } : x))); }}
+            className="h-8 px-2 rounded text-xs font-bold text-white" style={{ background: C.well, border: `1px solid ${C.line}` }}>
+            {ask.minor == null && <option value={`${ask.root}`}>{KEY_NAMES[ask.root]} (mode unknown)</option>}
+            {KEY_NAMES.flatMap((k, i) => [false, true].map(minor => <option key={`${k}${minor}`} value={`${i}:${minor ? 'm' : 'M'}`}>{keyLabel({ root: i, minor })}</option>))}
+          </select>
+          <span className="text-[11px] text-[#8F82A8]">{source}</span>
+        </label>
+        <div className="flex flex-col gap-2">
+          <button onClick={() => answerKey(true)} className="min-h-11 px-3 py-2 rounded-md text-left text-white" style={{ background: C.accent }}>
+            <span className="block text-sm font-bold">Set the project to {keyLabel(song, false)}</span>
+            <span className="block text-[11px] opacity-90">The song keeps its own pitch. Everything with a key follows it.</span>
+          </button>
+          <button onClick={() => answerKey(false)} className="min-h-11 px-3 py-2 rounded-md text-left" style={toolStyle}>
+            <span className="block text-sm font-bold">{pkey ? `Keep ${keyLabel(pkey, false)}` : 'Leave the project without a key'}</span>
+            <span className="block text-[11px] text-[#A99DBF]">{pkey ? (sh ? `The song plays ${by} semitone${by > 1 ? 's' : ''} ${sh > 0 ? 'up' : 'down'} to fit.` : 'The song already fits it.') : 'Every track plays at its own pitch.'}</span>
+          </button>
+        </div>
+      </div>
+    );
+  })();
   const tempoBox = (
     <div className={`pl-2.5 pr-1 ${compact ? 'h-11' : 'h-10'} shrink-0 rounded-md flex items-center gap-1 font-mono`} style={lcdStyle}>
       <label className="flex flex-col justify-center">
         <span className="text-[9px] leading-none opacity-70">tempo</span>
-        <input type="number" inputMode="numeric" min={60} max={200} step={1} value={bpm} onChange={e => setBpm(clamp(Number(e.target.value) || 140, 60, 200))} aria-label="Tempo in BPM"
-          className="w-11 bg-transparent text-lg leading-none font-bold tabular-nums mt-0.5" style={{ color: C.lcd }} />
+        <input type="number" inputMode="numeric" min={60} max={200} step={1} value={bpmText ?? bpm} aria-label="Tempo in BPM" title="Tempo. Drag (or swipe) up or down to change it, or type a number."
+          onChange={e => { setBpmText(e.target.value); const n = Number(e.target.value); if (n >= 60 && n <= 200) setBpm(Math.round(n)); }}
+          onBlur={() => setBpmText(null)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+          onPointerDown={e => { tempoDrag.current = { y: e.clientY, bpm, moved: false }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { } }}
+          onPointerMove={e => {
+            const d = tempoDrag.current; if (!d) return;
+            const dy = d.y - e.clientY;
+            if (!d.moved) { if (Math.abs(dy) < 6) return; d.moved = true; e.currentTarget.blur(); setBpmText(null); }
+            const n = clamp(Math.round(d.bpm + dy / (e.shiftKey ? 12 : 4)), 60, 200);
+            setBpm(n); setHint(`Tempo: ${n} BPM`);
+          }}
+          onPointerUp={() => { tempoDrag.current = null; }} onPointerCancel={() => { tempoDrag.current = null; }}
+          className="w-11 bg-transparent text-lg leading-none font-bold tabular-nums mt-0.5 cursor-ns-resize touch-none" style={{ color: C.lcd }} />
       </label>
       {!compact && <div className="flex flex-col gap-0.5">
         <button onClick={() => setBpm(b => clamp(Math.round(b * 2), 60, 200))} className="h-4 px-1 rounded text-[9px] leading-none hover:bg-[#1B1428]" aria-label="Double the tempo" title="Double the tempo">×2</button>
@@ -1123,7 +1763,7 @@ export function Studio() {
     <label className={`px-2.5 ${compact ? 'h-11' : 'h-10'} rounded-md flex flex-col justify-center font-mono`} style={lcdStyle}>
       <span className="text-[9px] leading-none opacity-70">key</span>
       <select value={projectKey == null ? '' : projectMinor == null ? `${projectKey}` : `${projectKey}:${projectMinor ? 'm' : 'M'}`} aria-label="Project key"
-        onChange={e => { const [r, m] = e.target.value.split(':'); setProjectKey(r === '' ? null : Number(r)); setProjectMinor(m == null ? null : m === 'm'); }}
+        onChange={e => pickKey(e.target.value)}
         className="bg-transparent text-sm font-bold leading-none mt-0.5" style={{ color: C.lcd }}>
         <option value="">none</option>
         {projectKey != null && projectMinor == null && <option value={`${projectKey}`}>{KEY_NAMES[projectKey]}</option>}
@@ -1131,32 +1771,55 @@ export function Studio() {
       </select>
     </label>
   );
-  const lengthZoom = <>
-    <label className="flex items-center" title="Song length">
-      <select value={bars} onChange={e => setBars(Number(e.target.value))} className={`${compact ? 'h-9' : 'h-6'} px-1 rounded text-xs text-white`} style={{ background: C.well, border: `1px solid ${C.line}` }} aria-label="Song length">
+  const songLength = (
+    <label className="flex items-center gap-1.5 text-xs text-[#A99DBF]" title="Song length: how many bars the timeline holds">Song
+      <select value={bars} onChange={e => setBars(Number(e.target.value))} className="h-9 px-1 rounded text-xs text-white" style={{ background: C.well, border: `1px solid ${C.line}` }} aria-label="Song length">
         {BAR_OPTIONS.map(b => <option key={b} value={b}>{b} bars</option>)}
       </select>
     </label>
-    <label className="flex items-center gap-1 text-[#A99DBF]" title="Zoom the timeline">
-      <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
-      <input type="range" min={20} max={200} value={ppb} onChange={e => setPpb(Number(e.target.value))} aria-label="Timeline zoom" className={`${compact ? 'w-28' : 'w-14'} accent-[#9D00FF]`} />
+  );
+  const zoomBtn = `${compact ? 'w-10 h-10' : 'w-6 h-6'} shrink-0 rounded flex items-center justify-center text-[#A99DBF] hover:text-white hover:bg-[#251C37] disabled:opacity-40`;
+  const zoom = (
+    <div className="flex items-center gap-1 text-[#A99DBF]" role="group" aria-label="Zoom">
+      <button onClick={() => zoomTo(ppb / 1.4)} disabled={ppb <= PPB_MIN} aria-label="Zoom out" title="Zoom out (the - key, or Ctrl + mouse wheel)" className={zoomBtn}><ZoomOut className="w-3.5 h-3.5" aria-hidden="true" /></button>
+      <input type="range" min={PPB_MIN} max={PPB_MAX} value={Math.round(ppb)} onChange={e => zoomTo(Number(e.target.value))} aria-label="Timeline zoom" title="Zoom the timeline" className={`${compact ? 'w-28' : 'w-20'} accent-[#9D00FF]`} />
+      <button onClick={() => zoomTo(ppb * 1.4)} disabled={ppb >= PPB_MAX} aria-label="Zoom in" title="Zoom in (the = key, or Ctrl + mouse wheel)" className={zoomBtn}><ZoomIn className="w-3.5 h-3.5" aria-hidden="true" /></button>
+      <button onClick={fitSong} aria-label="Fit the whole song on screen" title="Fit the whole song on screen" className={`${compact ? 'h-10 px-3 text-xs' : 'h-6 px-1.5 text-[11px]'} shrink-0 rounded font-bold text-[#A99DBF] hover:text-white hover:bg-[#251C37]`}>Fit</button>
+    </div>
+  );
+  const snapSelect = (
+    <label className={`flex items-center gap-1.5 whitespace-nowrap text-[#A99DBF] ${compact ? 'text-xs' : 'text-[11px]'}`} title="The grid that audio and instrument clips move, stretch, cut and split on. Drum and chop clips stay on whole bars.">
+      Snap
+      <select value={snap} onChange={e => { const v = Number(e.target.value); setSnap(v); setHint(v === 1 ? 'Clips snap to whole bars.' : `Audio and instrument clips now snap to ${SNAPS.find(([x]) => x === v)?.[1].toLowerCase()} steps: cut, move and split them inside a bar.`); }} aria-label="Snap grid"
+        className={`${compact ? 'h-10 px-2 text-xs' : 'h-6 px-1 text-[11px]'} rounded text-white`} style={{ background: C.panel, border: `1px solid ${C.line}` }}>
+        {SNAPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
     </label>
-  </>;
+  );
   const trackView = (
-    <TrackView bars={bars} ppb={ppb} tool={tool} bpm={bpm} beat={beat} tracks={tracks} kicks={kicks}
+    <TrackView bars={bars} ppb={ppb} tool={tool} bpm={bpm} beat={beat} tracks={tracks} kicks={kicks} patBars={patternBars(pattern)} barOptions={BAR_OPTIONS} setBars={setBars}
       selectedId={selectedId} onSelect={selectTrack} setEvents={setEvents} updateBeat={updateBeat} updateTrack={updateTrack} removeTrack={removeTrack}
-      cursor={cursor} setCursor={b => { setCursor(b); if (engine.current) { stop(true); start(b); } }} loopOn={loopOn} region={region} setRegion={r => { setRegion(r); setLoopOn(true); }}
+      cursor={cursor} setCursor={goTo} snap={snap} onZoom={(by, x) => zoomTo(live.current.ppb * by, x)} heights={rowHts} setHeight={setRowHeight}
+      marks={marks.filter(m => m.at < bars)} setMarks={putMarks} onAddMark={addMarker} onGroup={groupClips} onUngroup={ungroupClips} loopOn={loopOn} region={region} setRegion={r => { setRegion(r); setLoopOn(true); }}
       onDropFiles={addFiles} onDropLoop={(id, bar) => { const l = LOOPS.find(x => x.id === id); if (l) addLoop(l, bar); }} onAddAudio={f => addFiles(f)}
       playheadRef={playheadRef} scrollRef={scrollRef} register={register} onHint={setHint}
-      clip={clip} onSelectClip={setClip} recording={recording}
+      selection={selLive} onSelection={setSel} moveSelection={moveSelection} deleteSelection={deleteClip} multi={multi} recording={recording}
+      onAddTrack={() => addBlankTrack()} onAddInst={(kind, fromId) => addInstTrack(kind, fromId ? tracks.find(t => t.id === fromId) : undefined)} onRecordNew={recordNew} onRecord={id => record(id)}
+      onDuplicateTrack={duplicateTrack} onRenameTrack={renameTrack} onChopTrack={id => { const t = tracks.find(x => x.id === id); if (t) chopTrack(t); }} onDuplicateClip={duplicateClip}
       chops={chopKit ? { track: chops, steps: chopSteps, name: chopKit.name } : null} updateChops={updateChops} compact={compact} />
   );
   const panelBody = (tab: DockTab) => {
     if (tab === 'beat') return (
       <BeatEditor pattern={pattern} setPattern={fn => setPattern(fn)} checkpoint={checkpoint} setHint={setHint} compact={compact}
         selected={selectedLane} setSelected={setSelectedLane} step={playing ? step : -1} samples={samples}
-        laneVol={laneVol} setLaneVol={setLaneVol} lanePan={lanePan} setLanePan={setLanePan} laneMute={laneMute} setLaneMute={setLaneMute} laneSolo={laneSolo} setLaneSolo={setLaneSolo}
-        onAudition={audition} onLoadSound={loadLaneSound} onResetSound={resetLaneSound} onLoadPreset={loadPreset}
+        laneVol={laneVol} setLaneVol={x => { touch('lanes:vol'); setLaneVol(x); }} lanePan={lanePan} setLanePan={x => { touch('lanes:pan'); setLanePan(x); }} laneMute={laneMute} setLaneMute={x => { touch('lanes:mute'); setLaneMute(x); }} laneSolo={laneSolo} setLaneSolo={x => { touch('lanes:solo'); setLaneSolo(x); }}
+        onAudition={audition} onLoadSound={loadLaneSound} onResetSound={resetLaneSound} onLoadPreset={loadPreset} onImportMidi={importMidi}
+        onResize={n => {
+          if (n === patternBars(pattern)) return;
+          const grew = n > patternBars(pattern);
+          checkpoint(); setPattern(p => resizePattern(p, n));
+          setHint(`The pattern is ${n} bar${n > 1 ? 's' : ''} long now${grew ? ': the new bars are a copy, so change them for variety' : ''}. The song is still ${bars} bars.`);
+        }}
         controls={<>
           <div className="flex items-center gap-1.5">
             <Knob size={compact ? 30 : 24} value={swing} min={50} max={75} reset={50} onChange={v => setSwing(Math.round(v))} label="Swing" format={v => `${Math.round(v)}%`} onHint={setHint} />
@@ -1166,16 +1829,16 @@ export function Studio() {
             <Knob size={compact ? 30 : 24} value={humanize} min={0} max={1} reset={0} onChange={setHumanize} label="Humanize" color={C.lcd} format={v => `${Math.round(v * 100)}%`} onHint={setHint} />
             <span className="text-[10px] text-[#A99DBF] leading-tight">Humanize<span className="block text-white font-mono">{Math.round(humanize * 100)}%</span></span>
           </div>
-          <Toggle on={roll} onClick={() => setRoll(r => !r)} label="Kick roll at the end of every 2 bars" color={C.hot}>Roll</Toggle>
+          <Toggle on={roll} onClick={() => setRoll(r => !r)} label="Kick roll at the end of the pattern" color={C.hot}>Roll</Toggle>
         </>} />
     );
     if (tab === 'chops') {
       const src = chopKit ? tracks.find(t => t.id === chopKit.srcId) : undefined;
       return (
-        <ChopPanel kit={src ? chopKit : null} buffer={src?.buffer ?? null} srcBpm={src?.bpm ?? bpm} compact={compact}
-          sources={tracks.map(t => ({ id: t.id, name: t.name, bpm: t.bpm, buffer: t.buffer }))}
+        <ChopPanel kit={src ? chopKit : null} buffer={src?.buffer ?? null} srcBpm={src?.bpm ?? bpm} compact={compact} focusId={selectedId === 'chops' ? chopKit?.srcId ?? null : selTrack && !selTrack.inst ? selTrack.id : null}
+          sources={tracks.filter(t => !t.inst).map(t => ({ id: t.id, name: t.name, bpm: t.bpm, buffer: t.buffer }))}
           steps={chopSteps} setSteps={setChopSteps} checkpoint={checkpoint} step={playing && chopKit ? chopStep : -1}
-          selected={chopSel} setSelected={setChopSel} padRec={padRec} setPadRec={setPadRec} playing={playing}
+          selected={chopSel} setSelected={setChopSel} padRec={padRec} setPadRec={setPadRec} snap={padSnap} setSnap={setPadSnap} playing={playing}
           registerPad={(i, el) => { padEls.current[i] = el; }} onPad={hitPad}
           onChop={(id, mode, count, win) => { const t = tracks.find(x => x.id === id); if (t) makeChops(t.id, t.buffer, t.bpm, t.name, mode, count, win); }}
           setKit={fn => setChopKit(k => (k ? fn(k) : k))} onDropFiles={chopFiles} onHint={setHint} />
@@ -1185,16 +1848,32 @@ export function Studio() {
       <SoundBrowser loops={LOOPS} patterns={MIDI_PATTERNS} previewId={previewId} bpm={bpm} playing={playing} busy={!!busy} compact={compact}
         onPreview={togglePreview} onAdd={l => addLoop(l)} onAddKit={addKit} onLoadPattern={loadMidiPattern} onImportMidi={importMidi} />
     );
-    if (tab === 'mixer') return <Mixer strips={strips} master={master} setMaster={setMaster} register={register} onHint={setHint} />;
+    if (tab === 'mixer') return (
+      <Mixer strips={strips} master={master} setMaster={x => { touch('master:vol'); setMaster(x); }} masterEq={masterEq} setMasterEq={x => { touch('master:eq'); setMasterEq(x); }}
+        register={register} onHint={setHint} compact={compact} tab={fxTab} setTab={setFxTab} showMaster={fxMaster} setShowMaster={setFxMaster}
+        selectedId={selectedId} onSelect={id => { setFxMaster(false); setSelectedId(id); }} spectrum={readSpectrum} listen={eqListen} setListen={setEqListenState}
+        sources={[{ id: 'kick', name: 'Kick drum' }, { id: 'beat', name: 'Beat (all drums)' }, ...(chopKit ? [{ id: 'chops', name: 'Chops' }] : []), ...tracks.map(t => ({ id: t.id, name: t.name }))]} />
+    );
+    if (selTrack?.inst) {
+      const id = selTrack.id;
+      return (
+        <PianoRoll key={id} track={selTrack} update={p => updateInst(id, p)} mark={kind => (kind === 'step' ? checkpoint() : touch(`${id}:inst`))} compact={compact}
+          projectKey={projectKey} projectMinor={projectMinor} playing={playing} getPos={heardPos} onHint={setHint}
+          sources={tracks.filter(t => !t.inst && !t.blank).map(t => ({ id: t.id, name: t.name, root: t.root }))}
+          play={(n, vel, dur) => playNote(id, n, vel, dur)} rename={nm => updateTrack(id, { name: nm })} />
+      );
+    }
+    const clipEv = clip && selTrack && clip.id === selTrack.id ? selTrack.events.find(e => e.start === clip.start) ?? null : null;
     return (
       <ClipPanel track={selTrack} bpm={bpm} projectKey={projectKey} projectMinor={projectMinor} update={p => selTrack && updateTrack(selTrack.id, p)} compact={compact}
+        clip={clipEv} clipCount={audioSel.length} updateClip={updateClips}
         onRemove={() => selTrack && removeTrack(selTrack.id)} onExportAcid={() => selTrack && exportAcid(selTrack)} onChop={() => selTrack && chopTrack(selTrack)} />
     );
   };
   const views: ['song' | DockTab, string, typeof Drum][] = [['song', 'Song', ListMusic], ['beat', 'Beat', Drum], ['chops', 'Chops', Scissors], ['sounds', 'Sounds', Library], ['mixer', 'Mixer', SlidersVertical], ['clip', 'Clip', AudioWaveform]];
 
   const compactFrame = (
-    <div className="relative rounded-xl overflow-hidden flex flex-col text-[#ECE6F7] h-[calc(100dvh-210px)] md:h-[calc(100dvh-7.5rem)] min-h-[500px]" style={{ background: C.frame, border: `1px solid ${C.line}` }}>
+    <div className="relative rounded-xl overflow-hidden flex flex-col text-[#ECE6F7] h-[calc(100dvh-56px)] md:h-[calc(100dvh-2rem)] min-h-[500px]" style={{ background: C.frame, border: `1px solid ${C.line}` }}>
       <div className="px-2.5 py-2 flex flex-col gap-2 shrink-0" style={{ background: C.panel, borderBottom: `1px solid ${C.line}` }}>
         <div className="flex items-center gap-1.5 relative">
           <div className="flex-1 min-w-0">
@@ -1209,6 +1888,7 @@ export function Studio() {
         <div className="flex items-center gap-1.5">{backBtn}{playBtn}{recBtn}{lcd}{tempoBox}</div>
       </div>
 
+      {keyCard}
       {menuOpen && <>
         <div className="absolute inset-0 z-30" style={{ background: 'rgba(5,3,10,0.55)' }} onClick={() => { setMenuOpen(false); setConfirmNew(false); }} aria-hidden="true" />
         <div role="dialog" aria-label="Project and export" className="absolute z-40 right-2 left-2 top-14 p-3 rounded-xl flex flex-col gap-3 max-h-[75%] overflow-y-auto" style={{ background: C.panel, border: `1px solid ${C.line}`, boxShadow: '0 16px 40px rgba(0,0,0,0.7)' }}>
@@ -1229,7 +1909,8 @@ export function Studio() {
               <button onClick={() => setBpm(b => clamp(Math.round(b / 2), 60, 200))} className="h-11 px-3 rounded-md text-xs font-bold" style={toolStyle} aria-label="Halve the tempo">÷2</button>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3">{lengthZoom}</div>
+          <div className="flex flex-wrap items-center gap-3">{songLength}{snapSelect}</div>
+          {zoom}
           <div className="flex items-center gap-2 text-xs text-[#A99DBF]">{loopToggle}<span>Loop region</span>{clickToggle}<span>Click</span></div>
           <div className="grid grid-cols-2 gap-2">
             <button onClick={() => { saveProject(); setMenuOpen(false); }} disabled={!!busy} className="h-12 rounded-md text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-40" style={toolStyle} title={saveTitle}><SaveIcon className="w-4 h-4" aria-hidden="true" /> Save project</button>
@@ -1246,7 +1927,7 @@ export function Studio() {
       <div className="flex-1 min-h-0 flex flex-col">
         {view === 'song' ? <>
           <div className="flex items-center gap-1.5 px-2 py-1.5 overflow-x-auto shrink-0" role="toolbar" aria-label="Edit tools" style={{ background: C.panel, borderBottom: `1px solid ${C.lineSoft}` }}>
-            {toolButton('select', 'Move', 'V', MousePointer2)}{toolButton('draw', 'Draw', 'D', Pencil)}{toolButton('erase', 'Erase', 'E', Eraser)}
+            {toolButton('select', 'Move', 'V', MousePointer2)}{toolButton('draw', 'Draw', 'D', Pencil)}{toolButton('erase', 'Erase', 'E', Eraser)}{toolButton('hand', 'Hand', 'H', Hand, 'Hand: drag the view around')}
             <span aria-hidden="true" className="w-px h-6 mx-0.5 shrink-0" style={{ background: C.line }} />
             {clipTools}
             <span aria-hidden="true" className="w-px h-6 mx-0.5 shrink-0" style={{ background: C.line }} />
@@ -1266,7 +1947,7 @@ export function Studio() {
               className="h-14 flex flex-col items-center justify-center gap-1 text-[10px] font-semibold relative" style={{ color: on ? C.text : C.faint }}>
               {on && <span aria-hidden="true" className="absolute top-0 inset-x-3 h-0.5 rounded-b" style={{ background: id === 'chops' ? C.hot : C.lcd }} />}
               <Icon className="w-[18px] h-[18px]" aria-hidden="true" style={{ color: on ? (id === 'chops' ? C.hot : C.lcd) : undefined }} />
-              {label}
+              {id === 'clip' && selTrack?.inst ? 'Keys' : label}
             </button>
           );
         })}
@@ -1276,7 +1957,8 @@ export function Studio() {
 
   const fullFrame = (
     <div className="overflow-x-auto rounded-xl" style={{ border: `1px solid ${C.line}`, boxShadow: '0 20px 60px rgba(0,0,0,0.5)' }}>
-      <div className="flex flex-col text-[#ECE6F7]" style={{ height: 'max(640px, calc(100dvh - 8.5rem))', background: C.frame }}>
+      <div className="relative flex flex-col text-[#ECE6F7]" style={{ height: 'max(640px, calc(100dvh - 2.5rem))', background: C.frame }}>
+        {keyCard}
 
         {/* ── Toolbar and transport ── */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 shrink-0" style={{ background: C.panel, borderBottom: `1px solid ${C.line}` }}>
@@ -1293,7 +1975,7 @@ export function Studio() {
             {undoRedo}
           </div>
           <div className="flex items-center gap-1" role="group" aria-label="Edit tools">
-            {toolButton('draw', 'Draw', 'D', Pencil)}{toolButton('select', 'Select and move', 'V', MousePointer2)}{toolButton('erase', 'Erase', 'E', Eraser)}
+            {toolButton('draw', 'Draw', 'D', Pencil)}{toolButton('select', 'Select and move', 'V', MousePointer2)}{toolButton('erase', 'Erase', 'E', Eraser)}{toolButton('hand', 'Hand', 'H', Hand, 'Hand: drag the view around. The middle mouse button does the same with any tool')}
             {clipTools}
           </div>
           <div className="flex items-center gap-1.5">{backBtn}{playBtn}{recBtn}{loopToggle}{clickToggle}</div>
@@ -1322,7 +2004,7 @@ export function Studio() {
                 className="h-7 px-3 rounded-md text-xs font-semibold flex items-center gap-1.5 max-w-[260px] shrink-0"
                 style={{ background: dockTab === id ? C.raisedHover : 'transparent', color: dockTab === id ? C.text : C.dim, border: `1px solid ${dockTab === id ? C.line : 'transparent'}` }}>
                 <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" style={{ color: dockTab === id ? (id === 'chops' ? C.hot : C.lcd) : undefined }} />
-                <span className="truncate">{label}{id === 'clip' && selTrack ? `: ${selTrack.name}` : ''}</span>
+                <span className="truncate">{id === 'clip' && selTrack?.inst ? 'Piano roll' : label}{id === 'clip' && selTrack ? `: ${selTrack.name}` : ''}</span>
                 {id === 'chops' && chopKit && <span className="text-[10px] font-mono text-[#8F82A8]">{chopKit.marks.length}</span>}
               </button>
             ))}
@@ -1335,22 +2017,25 @@ export function Studio() {
         {/* ── Status bar ── */}
         <div className="px-3 h-8 shrink-0 flex items-center gap-3 text-[11px] text-[#A99DBF]" style={{ background: C.well, borderTop: `1px solid ${C.line}` }}>
           <span role="status" className="flex-1 min-w-0 truncate">{status}</span>
-          {lengthZoom}
+          {snapSelect}
+          {zoom}
         </div>
       </div>
     </div>
   );
 
   return (
-    <div ref={wrapRef} className="w-full max-w-[1600px] mx-auto pb-10 flex flex-col gap-5">
+    <div ref={wrapRef} data-studio-root="" className="w-full max-w-[1600px] mx-auto pb-10 flex flex-col gap-5">
+      {/* The radio's player bar is put away while the Studio is open, and the room it kept is given back */}
+      <style>{STUDIO_PAGE_CSS}</style>
       <input ref={openInput} type="file" accept={`${PROJECT_EXT},application/zip,application/octet-stream`} className="sr-only" tabIndex={-1} aria-hidden="true" data-project-open=""
         onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) loadProjectFile(f, null); }} />
       {compact ? compactFrame : fullFrame}
 
-      <section className="px-1 grid gap-5 md:grid-cols-3 text-sm text-[#C9BFDB] leading-relaxed">
+      <section className="px-4 md:px-1 grid gap-5 md:grid-cols-3 text-sm text-[#C9BFDB] leading-relaxed">
         <div>
           <h2 className="text-base font-black text-white mb-1">Chop it, flip it, paint it</h2>
-          <p className="mb-2">Drop an acapella on the Chops tab: it's sliced where each word starts, laid onto 16 pads with a Jersey stutter pattern, and ready to play from your keyboard.</p>
+          <p className="mb-2">Drop an acapella on the Chops tab: it’s sliced where each word starts, laid onto 16 pads with a Jersey stutter pattern, and ready to play from your keyboard.</p>
           <p>Pick the Draw tool and drag across a track to paint its loop over as many bars as you want. Loops follow your tempo at their own pitch, and with a project key set they follow the key too. ACIDized WAVs come in with their exact tempo and key.</p>
         </div>
         <div>
@@ -1364,8 +2049,8 @@ export function Studio() {
       </section>
 
       <section className="grid gap-5 lg:grid-cols-3 items-start" aria-labelledby="studio-onair">
-        <div className="px-1">
-          <h2 id="studio-onair" className="text-xl font-black text-white">Finished a beat? Get it on the station.</h2>
+        <div className="px-4 md:px-1">
+          <h2 id="studio-onair" className="text-xl font-black text-white" style={{ textWrap: 'balance' }}>Finished a beat? Get it on the station.</h2>
           <p className="text-sm text-[#C9BFDB] leading-relaxed mt-2">Export the WAV, put it on SoundCloud, and send us the link. We listen to every track for rotation, and anything that plays credits you as the producer.</p>
         </div>
         <SubmitTrackCard />
