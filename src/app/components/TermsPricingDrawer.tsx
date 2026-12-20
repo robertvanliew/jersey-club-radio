@@ -174,7 +174,7 @@ export function TermsPricingDrawer({ open, onClose }: TermsPricingDrawerProps) {
 
                     <Section id="privacy" icon={Fingerprint} title="Privacy and your data" active={section} setActive={setSection}>
                       <ul className="space-y-2.5">
-                        <LegalItem label="Device ID">We create an anonymous ID from your browser setup. It is how the site remembers you without a login.</LegalItem>
+                        <LegalItem label="Device ID">Your browser makes a random ID and keeps it. It is how the site remembers you without a login. We do not fingerprint your device.</LegalItem>
                         <LegalItem label="What we store">Your crate, upgrade status and a hashed reference to your recovery key.</LegalItem>
                         <LegalItem label="Emails">We only have your email if you join the newsletter, submit a track or contact us, and we only use it for that.</LegalItem>
                         <LegalItem label="Payments">We receive a payment confirmation and a customer reference from the payment processor, nothing more.</LegalItem>

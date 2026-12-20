@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { initializePaddle, type Paddle } from '@paddle/paddle-js';
 import { projectId, publicAnonKey } from '/utils/supabase/info';
-import { getOrCreateFingerprint } from '../hooks/useFingerprint';
+import { deviceKey, freshVaultId, useVaultId, vaultId } from '../lib/identity';
 import type { Track } from './PlayerContext';
 import { getMaxResThumbnail } from '../utils/getMaxResThumbnail';
 
@@ -26,6 +26,8 @@ interface CrateContextType {
   isGuestAtLimit: boolean;
   secretKey: string | null;
   hasSecretKey: boolean;
+  /** A paid crate from before device keys: the member enters their Secret Key once on this device. */
+  needsSecretKey: boolean;
   isLoading: boolean;
   isCrateOpen: boolean;
   isPaywallOpen: boolean;
@@ -63,6 +65,7 @@ export function useCrate(): CrateContextType {
       isGuestAtLimit: false,
       secretKey: null,
       hasSecretKey: false,
+      needsSecretKey: false,
       isLoading: true,
       isCrateOpen: false,
       isPaywallOpen: false,
@@ -93,9 +96,11 @@ export function useCrateSafe(): CrateContextType | null {
   return useContext(CrateContext);
 }
 
+// The device key proves this browser owns its vault. The visitor ID alone proves nothing: it is public.
 const hdrs = () => ({
   'Content-Type': 'application/json',
   Authorization: `Bearer ${publicAnonKey}`,
+  'X-Device-Key': deviceKey(),
 });
 
 export function CrateProvider({ children }: { children: React.ReactNode }) {
@@ -104,6 +109,7 @@ export function CrateProvider({ children }: { children: React.ReactNode }) {
   const [crate, setCrate] = useState<CrateItem[]>([]);
   const [secretKey, setSecretKey] = useState<string | null>(null);
   const [hasSecretKey, setHasSecretKey] = useState(false);
+  const [needsSecretKey, setNeedsSecretKey] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isCrateOpen, setIsCrateOpen] = useState(false);
   const [isPaywallOpen, setIsPaywallOpen] = useState(false);
@@ -115,24 +121,30 @@ export function CrateProvider({ children }: { children: React.ReactNode }) {
   const paddleRef = useRef<Paddle | null>(null);
   const paddlePriceIdRef = useRef<string>('');
 
-  // ── Initialize: fingerprint → identify with server ──────────────────────
+  // ── Initialize: device key → identify with server ──────────────────────
   useEffect(() => {
     (async () => {
       try {
-        const fp = await getOrCreateFingerprint();
+        const identify = (id: string) => fetch(`${BASE}/vault/identify`, { method: 'POST', headers: hdrs(), body: JSON.stringify({ visitorId: id }) });
+        let fp = vaultId();
+        let res = await identify(fp);
+        if (res.status === 409) {
+          // Another browser already owns this old ID (look-alike devices shared fingerprints): start a fresh crate.
+          fp = freshVaultId();
+          res = await identify(fp);
+        }
         vidRef.current = fp;
         setVisitorId(fp);
-        const res = await fetch(`${BASE}/vault/identify`, {
-          method: 'POST',
-          headers: hdrs(),
-          body: JSON.stringify({ visitorId: fp }),
-        });
         if (res.ok) {
           const d = await res.json();
           setIs24k(d.is24k);
           setCrate(d.crate || []);
           setSecretKey(d.secretKey || null);
           setHasSecretKey(d.hasSecretKey);
+          if (d.needsSecretKey) {
+            setNeedsSecretKey(true);
+            setIsPaywallOpen(true);
+          }
         }
       } catch (e) {
         console.log('[Crate] Init error:', e);
@@ -165,9 +177,7 @@ export function CrateProvider({ children }: { children: React.ReactNode }) {
       const vid = vidRef.current;
       if (!vid) return;
       try {
-        const res = await fetch(`${BASE}/vault/status/${vid}`, {
-          headers: { Authorization: `Bearer ${publicAnonKey}` },
-        });
+        const res = await fetch(`${BASE}/vault/status/${encodeURIComponent(vid)}`, { headers: hdrs() });
         if (res.ok) {
           const d = await res.json();
           if (d.is24k) {
@@ -255,7 +265,7 @@ export function CrateProvider({ children }: { children: React.ReactNode }) {
   // ── Claim new device ─────────────────────────────────────────────────────
   const claimDevice = useCallback(async (sk: string): Promise<{ success: boolean; error?: string }> => {
     const vid = vidRef.current;
-    if (!vid) return { success: false, error: 'No device fingerprint yet' };
+    if (!vid) return { success: false, error: 'Device not ready yet' };
     try {
       const res = await fetch(`${BASE}/vault/claim`, {
         method: 'POST',
@@ -264,7 +274,13 @@ export function CrateProvider({ children }: { children: React.ReactNode }) {
       });
       const d = await res.json();
       if (res.ok) {
+        if (d.visitorId && d.visitorId !== vid) {
+          useVaultId(d.visitorId); // carry on with the member's own crate
+          vidRef.current = d.visitorId;
+          setVisitorId(d.visitorId);
+        }
         setIs24k(true);
+        setNeedsSecretKey(false);
         setCrate(d.crate || []);
         setSecretKey(d.secretKey || null);
         setHasSecretKey(true);
@@ -282,7 +298,7 @@ export function CrateProvider({ children }: { children: React.ReactNode }) {
   //   pri_  →  Price    ($7.99 one-time — this is what Checkout.open() needs)
   const startCheckout = useCallback(async (): Promise<string | undefined> => {
     const vid = vidRef.current;
-    if (!vid) return 'Device fingerprint not ready — please wait a moment and try again.';
+    if (!vid) return 'Your device is not ready yet — please wait a moment and try again.';
     try {
       // Lazily initialise Paddle on first checkout attempt
       if (!paddleRef.current) {
@@ -404,9 +420,7 @@ export function CrateProvider({ children }: { children: React.ReactNode }) {
     const vid = vidRef.current;
     if (!vid) return;
     try {
-      const res = await fetch(`${BASE}/paddle/portal/${encodeURIComponent(vid)}`, {
-        headers: { Authorization: `Bearer ${publicAnonKey}` },
-      });
+      const res = await fetch(`${BASE}/paddle/portal/${encodeURIComponent(vid)}`, { headers: hdrs() });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ error: res.statusText }));
         console.log('[Crate] Portal error:', err.error);
@@ -427,6 +441,7 @@ export function CrateProvider({ children }: { children: React.ReactNode }) {
     isGuestAtLimit: !is24k && crate.length >= GUEST_CRATE_LIMIT,
     secretKey,
     hasSecretKey,
+    needsSecretKey,
     isLoading,
     isCrateOpen,
     isPaywallOpen,

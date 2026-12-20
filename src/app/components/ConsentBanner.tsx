@@ -56,7 +56,7 @@ export function ConsentBanner() {
           >
             {/* Message */}
             <p className="text-[11px] md:text-xs text-[#A89BBE] leading-relaxed font-medium pr-7">
-              This site uses cookies and device fingerprinting to save your crate &amp; game progress.
+              This site uses cookies and a random device key saved in your browser to save your crate &amp; game progress.
               By continuing you agree to our{' '}
               <Link
                 to="/terms"

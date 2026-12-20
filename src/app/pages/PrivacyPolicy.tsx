@@ -55,7 +55,7 @@ export function PrivacyPolicy() {
             PRIVACY POLICY
           </h1>
           <p className="text-sm text-[#8F82A8]">
-            Last updated: September 29, 2026 &middot; The "Privacy-First" Promise
+            Last updated: December 20, 2026 &middot; The "Privacy-First" Promise
           </p>
         </div>
 
@@ -73,7 +73,7 @@ export function PrivacyPolicy() {
           <ul className="space-y-2.5">
             <li className="flex items-start gap-2.5 text-sm text-[#C084FC]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#9D00FF] mt-1.5 flex-shrink-0" />
-              <span>No logins required — we use your browser fingerprint only to save game progress and playlists.</span>
+              <span>No logins required — a random device key saved in your browser keeps your game progress and playlists.</span>
             </li>
             <li className="flex items-start gap-2.5 text-sm text-[#C084FC]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#9D00FF] mt-1.5 flex-shrink-0" />
@@ -91,13 +91,13 @@ export function PrivacyPolicy() {
           <Section title="1. No Logins Required">
             <p>
               We don't want your password. Jersey Club Radio operates on a privacy-first model that requires
-              zero account creation. We only use your browser's "fingerprint" — a combination of device and
-              browser attributes — to ensure your Spades wins, game progress, and Playlist Crates are there
+              zero account creation. Your browser makes a random device key the first time you visit and keeps it
+              in its own storage. We use it to ensure your Spades wins, game progress, and Playlist Crates are there
               when you return.
             </p>
             <p>
-              This fingerprint is a non-reversible identifier. It cannot be used to determine your name,
-              address, email, or any personally identifiable information.
+              We do not fingerprint your device. The key is random, so it says nothing about you or your device,
+              and it cannot be used to determine your name, address or email.
             </p>
           </Section>
 
@@ -108,11 +108,15 @@ export function PrivacyPolicy() {
             <ul className="list-none space-y-2 mt-2">
               <li className="flex items-start gap-2.5">
                 <span className="w-1 h-1 rounded-full bg-[#7B6F90] mt-2 flex-shrink-0" />
-                <span><strong className="text-white">Browser Fingerprint:</strong> Used to maintain game state, playlist preferences, and VIP purchase verification.</span>
+                <span><strong className="text-white">Device Key:</strong> A random key your browser creates and keeps. Used to maintain game state, playlist preferences, and VIP purchase verification.</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="w-1 h-1 rounded-full bg-[#7B6F90] mt-2 flex-shrink-0" />
-                <span><strong className="text-white">IP Address:</strong> Used for fair play enforcement in the Game Hub and regional analytics.</span>
+                <span><strong className="text-white">IP Address:</strong> Kept only in scrambled form, to stop spam and enforce bans in chat. We never send it to a location service.</span>
+              </li>
+              <li className="flex gap-2.5">
+                <span className="w-1 h-1 rounded-full bg-[#7B6F90] mt-2 flex-shrink-0" />
+                <span><strong className="text-white">Rough Location:</strong> The listener map uses the time zone your browser reports (for example New York), not your IP address or GPS.</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="w-1 h-1 rounded-full bg-[#7B6F90] mt-2 flex-shrink-0" />

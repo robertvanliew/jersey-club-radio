@@ -81,7 +81,7 @@ export function TermsOfService() {
             </li>
             <li className="flex items-start gap-2.5 text-sm text-[#C084FC]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#9D00FF] mt-1.5 flex-shrink-0" />
-              <span>All digital VIP purchases are final and tied to your device fingerprint.</span>
+              <span>All digital VIP purchases are final and tied to your device key and Secret Key.</span>
             </li>
           </ul>
         </div>
@@ -103,8 +103,8 @@ export function TermsOfService() {
           <Section title="2. Gaming Conduct">
             <p>
               The Jersey Club Radio Game Hub — including Spades, Blackjack, Chess, Checkers, Crossword, and
-              Beat Maker — is provided for entertainment purposes. We use IP-based tracking and browser
-              fingerprinting to maintain fair play and ensure game integrity.
+              Beat Maker — is provided for entertainment purposes. We use a random device key, and a scrambled
+              form of your IP address in chat, to maintain fair play and ensure game integrity.
             </p>
             <p>
               Any form of cheating, exploitation of bugs, use of automated bots, or manipulation of game
@@ -121,7 +121,7 @@ export function TermsOfService() {
             </p>
             <p>
               Digital VIP upgrades are <strong className="text-white">final sale</strong> and are permanently
-              tied to your Secret Key or browser fingerprint. Physical merchandise is subject to our standard
+              tied to your Secret Key or device key. Physical merchandise is subject to our standard
               return and exchange policy as outlined at the time of purchase.
             </p>
           </Section>

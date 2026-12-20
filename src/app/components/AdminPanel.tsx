@@ -15,7 +15,10 @@ import { AdminArtistsPanel } from './AdminArtistsPanel';
 import { AdminInbox } from './AdminInbox';
 
 const BASE = `https://${projectId}.supabase.co/functions/v1/make-server-715f71b9`;
-const supabase = createClient(`https://${projectId}.supabase.co`, publicAnonKey);
+// Passkeys are a Supabase Auth beta (supabase-js 2.105+); they must also be switched on in the dashboard.
+const supabase = createClient(`https://${projectId}.supabase.co`, publicAnonKey, {
+  auth: { experimental: { passkey: true } },
+});
 
 const DRAG_ADD = 'TRACK_ADD';
 const DRAG_REORDER = 'PICK_REORDER';
@@ -322,6 +325,24 @@ function AdminLogin({ onLogin }: { onLogin: (token: string) => void }) {
     }
   };
 
+  // Passkey: the device asks for a fingerprint, face or PIN. Nothing to type, nothing to phish.
+  const handlePasskey = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithPasskey();
+      if (authError || !data?.session) {
+        setError(authError?.message || 'Passkey sign-in did not finish');
+        return;
+      }
+      onLogin(data.session.access_token);
+    } catch {
+      setError('Passkey sign-in did not finish');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="flex items-center justify-center min-h-screen px-4">
       <motion.div
@@ -393,6 +414,16 @@ function AdminLogin({ onLogin }: { onLogin: (token: string) => void }) {
               {loading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'Sign In'}
             </button>
           </form>
+
+          <button
+            type="button"
+            onClick={handlePasskey}
+            disabled={loading}
+            className="w-full py-2.5 rounded-lg text-sm font-bold text-white transition mt-3"
+            style={{ background: 'transparent', border: '1px solid rgba(255,215,0,0.45)', cursor: loading ? 'not-allowed' : 'pointer' }}
+          >
+            Sign in with a passkey
+          </button>
         </div>
       </motion.div>
     </div>
@@ -948,6 +979,7 @@ function AdminDashboard({ adminToken, onLogout }: { adminToken: string; onLogout
             )}
           </AnimatePresence>
         </div>
+        <AdminPasskeyButton />
         <button
           onClick={onLogout}
           className="flex items-center gap-1.5 text-[#5B4F70] hover:text-white transition-colors text-xs"
@@ -1086,6 +1118,38 @@ function AdminDashboard({ adminToken, onLogout }: { adminToken: string; onLogout
           </DndProvider>
         </motion.div>
       ))}
+    </div>
+  );
+}
+
+// ─── Passkey for this admin ─────────────────────────────────────────────────
+// Adds a passkey to the signed-in admin account, so next time they can skip the password.
+function AdminPasskeyButton() {
+  const [count, setCount] = useState<number | null>(null);
+  const [status, setStatus] = useState('');
+
+  useEffect(() => {
+    supabase.auth.passkey.list().then(({ data }) => setCount(data?.length ?? 0)).catch(() => setCount(null));
+  }, []);
+
+  const add = async () => {
+    setStatus('');
+    try {
+      const { error } = await supabase.auth.registerPasskey();
+      if (error) { setStatus(error.message); return; }
+      setCount(c => (c ?? 0) + 1);
+      setStatus('Passkey added');
+    } catch {
+      setStatus('Passkey not added');
+    }
+  };
+
+  return (
+    <div className="flex items-center gap-2 mr-4 text-xs">
+      {status && <span role="status" className="text-[#5B4F70]">{status}</span>}
+      <button onClick={add} className="text-[#5B4F70] hover:text-white transition-colors">
+        {count ? `Add another passkey (${count})` : 'Add a passkey'}
+      </button>
     </div>
   );
 }

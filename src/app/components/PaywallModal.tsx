@@ -8,6 +8,8 @@ import { TermsPricingDrawer } from './TermsPricingDrawer';
 export function PaywallModal() {
   const crate = useCrateSafe();
   const [tab, setTab] = useState<'upgrade' | 'recover'>('upgrade');
+  // Members from before device keys enter their Secret Key once on each device.
+  useEffect(() => { if (crate?.needsSecretKey) setTab('recover'); }, [crate?.needsSecretKey]);
   const [secretInput, setSecretInput] = useState('');
   const [claimLoading, setClaimLoading] = useState(false);
   const [claimError, setClaimError] = useState('');

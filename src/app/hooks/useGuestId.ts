@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { projectId, publicAnonKey } from '/utils/supabase/info';
-import { getOrCreateFingerprint } from './useFingerprint';
+import { newGuestId } from '../lib/identity';
 
 export interface GuestProfile {
   id: string;
@@ -17,11 +17,8 @@ const STORAGE_KEY = 'jc_guest_profile_v1';
 const BASE = `https://${projectId}.supabase.co/functions/v1/make-server-715f71b9`;
 const HEADERS = { Authorization: `Bearer ${publicAnonKey}`, 'Content-Type': 'application/json' };
 
-function makeGuestId(): string {
-  // Fallback if fingerprint fails — keep same Guest_XXXX pattern
-  const n = Math.floor(Math.random() * 9000) + 1000;
-  return `Guest_${n}`;
-}
+// Guest names are random. They used to come from a device fingerprint, but look-alike phones shared them.
+const makeGuestId = newGuestId;
 
 function defaultProfile(): GuestProfile {
   return {
@@ -44,11 +41,11 @@ export function useGuestId() {
       if (stored) {
         try {
           const parsed: GuestProfile = JSON.parse(stored);
-          // Upgrade existing profiles to fingerprint ID if they still have a numeric Guest_XXXX
+          // Old four-digit names (only 9,000 of them) clash: give those a longer random one
           if (/^Guest_\d{4}$/.test(parsed.id)) {
-            const fp = await getOrCreateFingerprint().catch(() => parsed.id);
-            if (fp !== parsed.id) {
-              const upgraded = { ...parsed, id: fp };
+            const fresh = makeGuestId();
+            {
+              const upgraded = { ...parsed, id: fresh };
               localStorage.setItem(STORAGE_KEY, JSON.stringify(upgraded));
               setProfileState(upgraded);
               return;
@@ -58,8 +55,8 @@ export function useGuestId() {
           return;
         } catch {}
       }
-      // No profile yet — generate fingerprint-based ID
-      const id = await getOrCreateFingerprint().catch(makeGuestId);
+      // No profile yet: a random guest name
+      const id = makeGuestId();
       const p: GuestProfile = {
         id,
         spadesWins: 0, spadesLosses: 0,

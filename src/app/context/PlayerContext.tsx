@@ -140,23 +140,8 @@ const CROSSFADE_TICK = 30;        // ms between timer steps
 const FETCH_MORE_THRESHOLD = 8;
 
 // ─── Utility: location + guest ID + play reporting (unchanged) ───────────────
-let cachedLocation: { city: string; country: string; lat: number | null; lon: number | null } | null = null;
-async function getLocation() {
-  if (cachedLocation) return cachedLocation;
-  try {
-    const res = await fetch('https://ipapi.co/json/', { signal: AbortSignal.timeout(4000) });
-    const data = await res.json();
-    cachedLocation = {
-      city: data.city || 'Unknown',
-      country: data.country_name || data.country || 'Unknown',
-      lat: data.latitude ?? null,
-      lon: data.longitude ?? null,
-    };
-  } catch {
-    cachedLocation = { city: 'Unknown', country: 'Unknown', lat: null, lon: null };
-  }
-  return cachedLocation;
-}
+// The visitor map uses the time zone the browser reports. No IP address goes to any location service.
+const timeZone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } })();
 
 function getGuestIdSync(): string {
   try {
@@ -172,7 +157,6 @@ function getGuestIdSync(): string {
 
 async function reportPlay(track: Track) {
   try {
-    const loc = await getLocation();
     const guestId = getGuestIdSync();
     const thumb = track.source === 'soundcloud'
       ? (track.snippet.thumbnails.medium?.url || track.snippet.thumbnails.default?.url || '')
@@ -186,10 +170,7 @@ async function reportPlay(track: Track) {
         channelTitle: track.snippet.channelTitle,
         thumbnail: thumb,
         guestId,
-        city: loc.city,
-        country: loc.country,
-        lat: loc.lat,
-        lon: loc.lon,
+        timeZone,
       }),
     });
   } catch (e) {

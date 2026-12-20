@@ -162,7 +162,7 @@ export function Pricing() {
               {
                 icon: Infinity,
                 title: 'Unlimited Crate Saves',
-                desc: 'The default 7-track limit is permanently removed for your device fingerprint. Save every banger you find.',
+                desc: 'The default 7-track limit is permanently removed for your device. Save every banger you find.',
                 color: '#C084FC',
               },
               {
@@ -180,7 +180,7 @@ export function Pricing() {
               {
                 icon: Shield,
                 title: 'No Login Ever Required',
-                desc: 'Your identity is a device fingerprint — no email, no password, no account creation.',
+                desc: 'Your identity is a random device key — no email, no password, no account creation.',
                 color: '#C084FC',
               },
               {

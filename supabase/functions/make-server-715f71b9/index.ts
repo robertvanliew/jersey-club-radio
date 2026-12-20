@@ -6,6 +6,8 @@ import { validateSubmission, validateSubscribe, validateContact, escapeHtml, SUB
 import { createClient } from "jsr:@supabase/supabase-js@2.49.8";
 // Official Paddle Node SDK — used for typed webhook verification (unmarshal)
 import { Paddle, EventName } from "npm:@paddle/paddle-node-sdk";
+import { placeFromTimeZone } from "./timezones.ts";
+import { hashDeviceKey, isDeviceKey, linkDevice, newSecretKey, vaultAccess, vaultView } from "./deviceKeys.ts";
 
 const app = new Hono();
 
@@ -44,7 +46,7 @@ if (!ADMIN_KEY) console.warn("[SECURITY] ADMIN_KEY env var not set — admin end
 app.use('*', logger(console.log));
 app.use("/*", cors({
   origin: "*",
-  allowHeaders: ["Content-Type", "Authorization"],
+  allowHeaders: ["Content-Type", "Authorization", "X-Device-Key"],
   allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
   exposeHeaders: ["Content-Length"],
   maxAge: 600,
@@ -1645,7 +1647,13 @@ const COUNTRY_COORDS: Record<string, [number, number]> = {
 app.post("/make-server-715f71b9/plays/track", async (c) => {
   try {
     const body = await c.req.json();
-    const { videoId, title, channelTitle, thumbnail, guestId, city, country, lat, lon } = body;
+    const { videoId, title, channelTitle, thumbnail, guestId } = body;
+    // Location comes from the time zone the browser reports, never from the visitor's IP address.
+    const place = placeFromTimeZone(body.timeZone);
+    const city = place?.city ?? body.city;
+    const country = place ? countryName(place.countryCode) : body.country;
+    const lat = place?.lat ?? body.lat;
+    const lon = place?.lon ?? body.lon;
     if (!videoId) return c.json({ error: 'No videoId' }, 400);
 
     // 1. Increment play count for this track
@@ -3238,19 +3246,21 @@ interface VaultRecord {
   crate: CrateItem[];
   paddleCustomerId: string | null;
   is24k: boolean;
+  deviceKeys?: string[]; // SHA-256 of each linked browser's private device key (see deviceKeys.ts)
   createdAt: string;
   updatedAt: string;
+}
+
+/** The hash of the device key the browser sent, or null. The visitor ID alone proves nothing: it is public. */
+async function deviceOf(c: any): Promise<string | null> {
+  const key = c.req.header("x-device-key");
+  return isDeviceKey(key) ? await hashDeviceKey(key) : null;
 }
 
 const vaultKey = (v: string) => `vault:v:${v}`;
 const secretRevKey = (s: string) => `vault:s:${s}`;
 
-function generateVaultSecretKey(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const seg = (n: number) =>
-    Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
-  return `J-CLUB-${seg(4)}-${seg(4)}-${seg(4)}`;
-}
+const generateVaultSecretKey = newSecretKey;
 
 async function getVault(visitorId: string): Promise<VaultRecord | null> {
   return (await kv.get(vaultKey(visitorId))) as VaultRecord | null;
@@ -3261,54 +3271,71 @@ async function saveVault(vault: VaultRecord): Promise<void> {
   await kv.set(vaultKey(vault.visitorId), vault);
 }
 
-// POST /vault/identify — get or create vault record for a visitorId
+// POST /vault/identify — get or create the vault for this browser
 app.post("/make-server-715f71b9/vault/identify", async (c) => {
   try {
     const { visitorId } = await c.req.json();
-    if (!visitorId) return c.json({ error: "Missing visitorId" }, 400);
+    if (!visitorId || typeof visitorId !== "string" || visitorId.length > 100) return c.json({ error: "Missing visitorId" }, 400);
+    const device = await deviceOf(c);
+    if (!device) return c.json({ error: "Missing device key" }, 400);
     let vault = await getVault(visitorId);
     if (!vault) {
-      vault = { visitorId, secretKey: null, crate: [], paddleCustomerId: null, is24k: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+      vault = { visitorId, secretKey: null, crate: [], paddleCustomerId: null, is24k: false, deviceKeys: [device], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
       await saveVault(vault);
       console.log(`[Vault] New vault for ${visitorId.slice(0, 12)}`);
     }
-    return c.json({ visitorId: vault.visitorId, is24k: vault.is24k, crate: vault.crate, hasSecretKey: !!vault.secretKey, secretKey: vault.is24k ? vault.secretKey : null });
+    let access = vaultAccess(vault, device);
+    if (access === "adopt") {
+      linkDevice(vault, device);
+      await saveVault(vault);
+      access = "owner";
+    }
+    // Another browser owns this ID (for example two phones with the same old fingerprint): the browser starts a new one.
+    if (access === "denied") return c.json({ error: "DEVICE_NOT_LINKED" }, 409);
+    return c.json({ visitorId: vault.visitorId, ...vaultView(vault, access) });
   } catch (err) {
     console.log("[Vault] identify error:", err);
-    return c.json({ error: String(err) }, 500);
+    return c.json({ error: "Something went wrong" }, 500);
   }
 });
 
-// GET /vault/status/:visitorId — poll 24k status (called after Paddle redirect)
+// GET /vault/status/:visitorId — poll 24k status (called after Paddle redirect). Linked devices only.
 app.get("/make-server-715f71b9/vault/status/:visitorId", async (c) => {
   try {
-    const visitorId = c.req.param("visitorId");
-    const vault = await getVault(visitorId);
-    if (!vault) return c.json({ is24k: false, crate: [], hasSecretKey: false, secretKey: null });
-    return c.json({ is24k: vault.is24k, crate: vault.crate, hasSecretKey: !!vault.secretKey, secretKey: vault.is24k ? vault.secretKey : null });
+    const vault = await getVault(c.req.param("visitorId"));
+    if (!vault) return c.json(vaultView({ is24k: false, secretKey: null, crate: [] }, "denied"));
+    return c.json(vaultView(vault, vaultAccess(vault, await deviceOf(c))));
   } catch (err) {
     console.log("[Vault] status error:", err);
-    return c.json({ error: String(err) }, 500);
+    return c.json({ error: "Something went wrong" }, 500);
   }
 });
 
-// POST /vault/claim — claim new device using Secret Key
+// POST /vault/claim — link this browser to a paid vault with its Secret Key
 app.post("/make-server-715f71b9/vault/claim", async (c) => {
   try {
     const { secretKey, newVisitorId } = await c.req.json();
-    if (!secretKey || !newVisitorId) return c.json({ error: "Missing secretKey or newVisitorId" }, 400);
+    const device = await deviceOf(c);
+    if (!secretKey || typeof secretKey !== "string" || !device) return c.json({ error: "Missing secretKey or device key" }, 400);
     const normalizedKey = secretKey.trim().toUpperCase();
     const originalVisitorId = (await kv.get(secretRevKey(normalizedKey))) as string | null;
     if (!originalVisitorId) return c.json({ error: "Invalid secret key. Double-check your code and try again." }, 404);
     const vault = await getVault(originalVisitorId);
     if (!vault || !vault.is24k) return c.json({ error: "No active 24k Gold subscription for this key." }, 404);
-    const newVault: VaultRecord = { ...vault, visitorId: newVisitorId, updatedAt: new Date().toISOString() };
-    await saveVault(newVault);
-    console.log(`[Vault] Device claimed: ${newVisitorId.slice(0, 12)} via ${normalizedKey.slice(0, 10)}`);
-    return c.json({ visitorId: newVisitorId, is24k: true, crate: newVault.crate, hasSecretKey: true, secretKey: newVault.secretKey });
+    // Older claims copied the vault to the new device's ID. The Secret Key proves both, so bring that crate back in.
+    if (typeof newVisitorId === "string" && newVisitorId !== originalVisitorId) {
+      const copy = await getVault(newVisitorId);
+      if (copy?.secretKey === normalizedKey) {
+        for (const item of copy.crate) if (!vault.crate.some((x) => x.videoId === item.videoId)) vault.crate.push(item);
+      }
+    }
+    linkDevice(vault, device);
+    await saveVault(vault);
+    console.log(`[Vault] Device linked to ${originalVisitorId.slice(0, 12)} via secret key`);
+    return c.json({ visitorId: vault.visitorId, ...vaultView(vault, "owner") });
   } catch (err) {
     console.log("[Vault] claim error:", err);
-    return c.json({ error: String(err) }, 500);
+    return c.json({ error: "Something went wrong" }, 500);
   }
 });
 
@@ -3319,6 +3346,7 @@ app.post("/make-server-715f71b9/vault/crate/sync", async (c) => {
     if (!visitorId || !action) return c.json({ error: "Missing visitorId or action" }, 400);
     let vault = await getVault(visitorId);
     if (!vault) return c.json({ error: "Vault not found. Call /vault/identify first." }, 404);
+    if (vaultAccess(vault, await deviceOf(c)) !== "owner") return c.json({ error: "This device isn’t linked to this crate." }, 403);
     if (action === "add") {
       if (!item?.videoId) return c.json({ error: "Missing item.videoId for add" }, 400);
       if (!vault.is24k && vault.crate.length >= GUEST_CRATE_LIMIT) {
@@ -3480,9 +3508,9 @@ app.get("/make-server-715f71b9/paddle/portal/:visitorId", async (c) => {
     return c.json({ error: "PADDLE_API_SECRET not configured on the server" }, 500);
   }
 
-  // Verify the visitor is a genuine 24K member
+  // Verify the visitor is a genuine 24K member, asking from one of their own devices
   const vault = await getVault(visitorId);
-  if (!vault?.is24k) {
+  if (!vault?.is24k || vaultAccess(vault, await deviceOf(c)) !== "owner") {
     console.log(`[Paddle] Portal denied — visitor ${visitorId.slice(0, 12)}… is not 24K`);
     return c.json({ error: "Not a 24K Gold member" }, 403);
   }
@@ -3805,39 +3833,19 @@ app.get("/make-server-715f71b9/radio/visitors", async (c) => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-//  SITE VISITOR TRACKING — server-side IP geolocation for the heat map
-//  Tracks EVERY page visitor (not just track plays) using ip-api.com (free for
-//  server-side use). Stores lat/lon, city, country, region in a persistent KV
+//  SITE VISITOR TRACKING — rough location from the browser's time zone, for the heat map
+//  Tracks EVERY page visitor (not just track plays). No IP lookups. Stores lat/lon, city, country, region in a persistent KV
 //  key so the heat map displays days/weeks of historical visitor data.
 //
 //  Key: jc_site_visitors_v2
 //  Shape: { visitors: { [guestId]: { lat, lon, city, country, region, firstSeen, lastSeen, visits } }, updatedAt }
 // ═══════════════════════════════════════════════════════════════════════════════
 
-// Server-side IP geolocation via ipapi.co (HTTPS, works with datacenter IPs, 1000 req/day free)
-async function geolocateIP(ip: string): Promise<{ lat: number | null; lon: number | null; city: string; country: string; region: string }> {
-  const fallback = { lat: null, lon: null, city: 'Unknown', country: 'Unknown', region: '' };
-  if (!ip || ip === 'unknown' || ip === '127.0.0.1' || ip === '::1') return fallback;
-  try {
-    const res = await fetch(`https://ipapi.co/${ip}/json/`, {
-      signal: AbortSignal.timeout(4000),
-    });
-    const data = await res.json();
-    if (data.latitude != null && data.longitude != null) {
-      return {
-        lat: data.latitude,
-        lon: data.longitude,
-        city: data.city || 'Unknown',
-        country: data.country_name || data.country || 'Unknown',
-        region: data.region || '',
-      };
-    }
-  } catch (e) {
-    console.log('[Geo] ipapi.co lookup failed:', e);
-  }
-  return fallback;
+// Visitor locations come from the browser's time zone (timezones.ts): no IP address is sent anywhere.
+const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+function countryName(code: string): string {
+  try { return regionNames.of(code) ?? code; } catch { return code; }
 }
-
 
 const SITE_VISITORS_KEY = 'jc_site_visitors_v2';
 const MAX_SITE_VISITORS = 15000; // cap to prevent unbounded growth
@@ -3850,11 +3858,11 @@ app.post("/make-server-715f71b9/visits/log", async (c) => {
     const guestId = body.guestId || 'anon_' + Math.random().toString(36).slice(2, 8);
     const now = Date.now();
 
-    // Get visitor's real IP from proxy headers
-    const ip = extractIP(c);
-
-    // Server-side geolocation
-    const geo = await geolocateIP(ip);
+    // Roughly where they are, from their time zone. Older pages may still send a place of their own.
+    const place = placeFromTimeZone(body.timeZone);
+    const geo = place
+      ? { lat: place.lat, lon: place.lon, city: place.city, country: countryName(place.countryCode), region: '' }
+      : { lat: null, lon: null, city: 'Unknown', country: 'Unknown', region: '' };
 
     // If geo API failed, try client-provided fallbacks then CITY_COORDS → COUNTRY_COORDS
     const _resolvedCity = geo.city !== 'Unknown' ? geo.city : (body.city || 'Unknown');

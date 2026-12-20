@@ -87,7 +87,7 @@ export function RefundPolicy() {
           <SectionTitle icon={CheckCircle2} color="#C084FC">§1 — General Policy</SectionTitle>
           <div className="rounded-xl p-5 space-y-3" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}>
             <PolicyRow label="No Refunds on Digital Goods">
-              Jersey Club Radio sells a one-time digital license ($7.99 USD). Once purchased, the 24K Gold status and Secret Recovery Key are activated on your device fingerprint immediately. Due to this instant digital delivery, we do not offer refunds under normal circumstances.
+              Jersey Club Radio sells a one-time digital license ($7.99 USD). Once purchased, the 24K Gold status and Secret Recovery Key are activated on your device immediately. Due to this instant digital delivery, we do not offer refunds under normal circumstances.
             </PolicyRow>
             <PolicyRow label="No Subscriptions to Cancel">
               There are no recurring charges. Your $7.99 is a single one-time payment. There is nothing to "cancel."
@@ -135,7 +135,7 @@ export function RefundPolicy() {
               We cannot recover a lost Secret Key and do not issue refunds for lost keys. Keep your key backed up in a password manager or other secure location.
             </PolicyRow>
             <PolicyRow label="Cleared Browser Data">
-              If you clear your browser's LocalStorage/cookies, your device fingerprint resets. This does not constitute grounds for a refund — use your Secret Key to restore access on any device.
+              If you clear your browser's LocalStorage/cookies, your device key resets. This does not constitute grounds for a refund — use your Secret Key to restore access on any device.
             </PolicyRow>
             <PolicyRow label="Device Change">
               Your purchase follows your Secret Key, not a specific device. Use your key to claim 24K status on any new device at no additional cost.

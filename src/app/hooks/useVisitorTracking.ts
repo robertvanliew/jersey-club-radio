@@ -1,15 +1,7 @@
 /**
- * useVisitorTracking — fires ONCE on page load to register this visitor.
- *
- * Strategy:
- *  1. Resolve the visitor's coordinates CLIENT-SIDE via ipapi.co (same API
- *     used elsewhere in the app). This is reliable because the client IP is
- *     the real end-user IP, not a datacenter IP.
- *  2. Send guestId + resolved lat/lon to POST /visits/log so the server
- *     always has valid coordinates regardless of whether its own server-side
- *     IP geolocation (ip-api.com) succeeds.
- *  3. Also directly update the visitor map via POST /plays/track fallback so
- *     the data appears even before the new /visits/* endpoints are deployed.
+ * useVisitorTracking — fires once on page load to put this visitor on the map.
+ * Location is the browser's time zone, turned into a city by the server (timezones.ts).
+ * Nothing is sent to an IP location service.
  */
 
 import { useEffect } from 'react';
@@ -32,41 +24,9 @@ function getGuestId(): string {
     return newId;
 }
 
-// Cache resolved location in memory (and localStorage) to avoid redundant API calls
-let resolvedGeo: { lat: number; lon: number; city: string; country: string } | null = null;
-
-async function resolveGeo(): Promise<{ lat: number; lon: number; city: string; country: string } | null> {
-    if (resolvedGeo) return resolvedGeo;
-    // Check localStorage cache first (valid for 24 hours)
-    try {
-        const cached = localStorage.getItem('jc_geo_cache');
-        if (cached) {
-            const parsed = JSON.parse(cached);
-            if (parsed.ts && Date.now() - parsed.ts < 24 * 60 * 60 * 1000) {
-                resolvedGeo = { lat: parsed.lat, lon: parsed.lon, city: parsed.city, country: parsed.country };
-                return resolvedGeo;
-            }
-        }
-    } catch { }
-
-    try {
-        const res = await fetch('https://ipapi.co/json/', { signal: AbortSignal.timeout(5000) });
-        if (!res.ok) return null;
-        const data = await res.json();
-        if (data.latitude == null || data.longitude == null) return null;
-        resolvedGeo = {
-            lat: data.latitude,
-            lon: data.longitude,
-            city: data.city || 'Unknown',
-            country: data.country_name || data.country || 'Unknown',
-        };
-        try {
-            localStorage.setItem('jc_geo_cache', JSON.stringify({ ...resolvedGeo, ts: Date.now() }));
-        } catch { }
-        return resolvedGeo;
-    } catch {
-        return null;
-    }
+// Rough location for the visitor map: the time zone the browser already knows. No IP lookup, no outside service.
+function timeZone(): string {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; }
 }
 
 export function useVisitorTracking() {
@@ -80,24 +40,11 @@ export function useVisitorTracking() {
             if (Date.now() - lastLog < 6 * 60 * 60 * 1000) return;
         } catch { }
 
-        // Resolve geo then log the visit with real coordinates
-        resolveGeo().then(geo => {
-            const payload: Record<string, any> = { guestId };
-            if (geo) {
-                payload.lat = geo.lat;
-                payload.lon = geo.lon;
-                payload.city = geo.city;
-                payload.country = geo.country;
-            }
-
-            // Primary: log to /visits/log (new endpoint — works when deployed)
-            fetch(`${BASE}/visits/log`, {
-                method: 'POST',
-                headers: { ...HEADERS, 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-            }).catch(() => { /* non-critical */ });
-
-            try { localStorage.setItem(lastLogKey, String(Date.now())); } catch { }
+        fetch(`${BASE}/visits/log`, {
+            method: 'POST',
+            headers: { ...HEADERS, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ guestId, timeZone: timeZone() }),
         }).catch(() => { /* non-critical */ });
+        try { localStorage.setItem(lastLogKey, String(Date.now())); } catch { }
     }, []);
 }
