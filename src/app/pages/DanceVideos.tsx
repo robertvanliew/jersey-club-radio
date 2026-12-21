@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import { projectId, publicAnonKey } from '/utils/supabase/info';
 import { formatArtistName } from '../utils/formatArtistName';
+// Blocks beat content that slips through the backend (shared with the prerendered page)
+import { isBeatContent } from '../../data/seo/feeds.mjs';
 
 const API = `https://${projectId}.supabase.co/functions/v1/make-server-715f71b9`;
 
@@ -19,20 +21,6 @@ interface DanceVideo {
   source: 'youtube';
 }
 
-/** Frontend safety net — block any beat content that slips through backend */
-const FRONT_BLOCKLIST = [
-  'type beat', 'typebeat', 'beat maker', 'beatmaker', 'instrumental',
-  'fl studio', 'ableton', 'producer', 'production', 'cookup', 'cook up',
-  'sample pack', 'drum kit', 'loop kit', 'free beat', 'beat for sale',
-  'beat tape', 'beat tutorial', 'making a beat', 'making beats',
-  'studio session', 'music production', 'podcast', 'interview',
-  'unboxing', 'review', 'reaction video', 'lyrics', 'karaoke',
-];
-
-function isBeatContent(title: string): boolean {
-  const t = title.toLowerCase();
-  return FRONT_BLOCKLIST.some(kw => t.includes(kw)) || /\bbeats?\b/.test(t);
-}
 
 function formatRelativeDate(dateStr: string | undefined): string {
   if (!dateStr) return '';

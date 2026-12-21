@@ -131,6 +131,13 @@ export function usePlayerProgress() {
 const BASE = `https://${projectId}.supabase.co/functions/v1/make-server-715f71b9`;
 const HEADERS = { Authorization: `Bearer ${publicAnonKey}` };
 
+/** The newest tracks by release date, used when the server has no new releases to show */
+const NEW_RELEASES_MAX = 30;
+function newestTracks(list: Track[]): Track[] {
+  const time = (t: Track) => Date.parse(t.snippet?.publishedAt || '') || 0;
+  return list.filter(t => time(t) > 0).sort((a, b) => time(b) - time(a)).slice(0, NEW_RELEASES_MAX);
+}
+
 // ─── DJ Crossfade ────────────────────────────────────────────────────────────
 // Two-phase crossfade (solo fade-out, then overlap blend). Timing and curves live in
 // ../lib/eqMix. Native decks get the EQ Mix (Rise + bass swap) scheduled on the audio
@@ -1597,9 +1604,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         setTracks(trackList);
         playlistRef.current = trackList;
       }
-      if (data.newReleases?.length) {
-        setNewReleases(data.newReleases.map(sanitizeTrack).filter((t: Track | null) => t && t.source === 'soundcloud') as Track[]);
-      }
+      // New releases: the server's SoundCloud picks. When it has none (it can send YouTube
+      // search results only), fall back to the station's own newest SoundCloud tracks.
+      const releases = ((data.newReleases || []).map(sanitizeTrack).filter((t: Track | null) => t && t.source === 'soundcloud') as Track[]);
+      const fallback = releases.length ? releases : newestTracks((data.tracks || []).map(sanitizeTrack).filter((t: Track | null) => t && t.source === 'soundcloud') as Track[]);
+      if (fallback.length) setNewReleases(fallback);
       return data;
     } catch (e) {
       console.log('[Player] fetchCachedTracks error:', e);
