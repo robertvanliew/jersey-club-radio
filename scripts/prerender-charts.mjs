@@ -17,6 +17,7 @@ import {
 } from '../src/data/charts/chartUtils.mjs';
 import { publishedArticles, inlineSegments, articleJsonLd, shareLinks, AUTHORS, authorJsonLd } from '../src/data/news/newsUtils.mjs';
 import { ROUTE_SEO, artistSeo } from '../src/data/seo/routes.mjs';
+import { pickDanceVideos, pickNewReleases, cleanTitle, decodeEntities, FEED_ABOUT } from '../src/data/seo/feeds.mjs';
 import { bestPeak, badgeSvg } from '../src/data/charts/badge.mjs';
 import { HOME_EXPLAINER } from '../src/data/seo/home.mjs';
 import { LISTEN } from '../src/data/seo/listen.mjs';
@@ -28,7 +29,7 @@ import { BEST_SONGS, sourceLabel } from '../src/data/seo/bestSongs.mjs';
 import { GUIDES } from '../src/data/seo/guides.mjs';
 import { ARTIST_PROFILES, PROFILES_UPDATED } from '../src/data/artists/profiles.mjs';
 
-const DIST = 'dist';
+const DIST = process.env.PRERENDER_DIST || 'dist'; // PRERENDER_DIST: write elsewhere (for testing)
 const CHART_DIR = 'src/data/charts';
 
 // ── Load + validate chart data ────────────────────────────────────────────────
@@ -47,6 +48,8 @@ const latest = weeks[0];
 const published = weeks.map(w => byWeek.get(w));
 
 // ── HTML helpers ──────────────────────────────────────────────────────────────
+// Text put into a String.replace() replacement string, where "$$" and "$&" are patterns: escape every "$"
+const lit = s => String(s).replace(/\$/g, '$$$$');
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const weekPath = w => (w === latest ? '/hot' : `/hot/${w}`);
 const MOVE = e => {
@@ -103,24 +106,24 @@ function page({ path, title: rawTitle, description: rawDescription, jsonLd, body
   const title = fitTitle(rawTitle);
   const description = fitDescription(rawDescription);
   let html = template
-    .replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(title)}</title>`)
-    .replace(/(<meta name="description" content=")[^"]*(")/, `$1${esc(description)}$2`)
+    .replace(/<title>[\s\S]*?<\/title>/, `<title>${lit(esc(title))}</title>`)
+    .replace(/(<meta name="description" content=")[^"]*(")/, `$1${lit(esc(description))}$2`)
     .replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${canonical ? SITE_URL + canonical : url}$2`)
     .replace(/(<meta property="og:type" content=")[^"]*(")/, `$1${ogType || 'website'}$2`)
     .replace(/(<meta name="robots" content=")[^"]*(")/, noindex ? '$1noindex, follow$2' : '$&')
     .replace(/(<meta property="og:url" content=")[^"]*(")/, `$1${url}$2`)
-    .replace(/(<meta property="og:title" content=")[^"]*(")/, `$1${esc(title)}$2`)
-    .replace(/(<meta property="og:description" content=")[^"]*(")/, `$1${esc(description)}$2`)
-    .replace(/(<meta name="twitter:title" content=")[^"]*(")/, `$1${esc(title)}$2`)
-    .replace(/(<meta name="twitter:description" content=")[^"]*(")/, `$1${esc(description)}$2`)
+    .replace(/(<meta property="og:title" content=")[^"]*(")/, `$1${lit(esc(title))}$2`)
+    .replace(/(<meta property="og:description" content=")[^"]*(")/, `$1${lit(esc(description))}$2`)
+    .replace(/(<meta name="twitter:title" content=")[^"]*(")/, `$1${lit(esc(title))}$2`)
+    .replace(/(<meta name="twitter:description" content=")[^"]*(")/, `$1${lit(esc(description))}$2`)
     // Homepage-only content: the FAQ structured data and the "enable JavaScript" fallback
     .replace(/<script type="application\/ld\+json">(?:(?!<\/script>)[\s\S])*"FAQPage"[\s\S]*?<\/script>\s*/, '')
     .replace(/<!--[^>]*FAQPage[^>]*-->\s*/, '')
     .replace(/<script type="application\/ld\+json">(?:(?!<\/script>)[\s\S])*"RadioStation"[\s\S]*?<\/script>\s*/, '')
     .replace(/<!--[^>]*RadioStation[^>]*-->\s*/, '')
     .replace(/<noscript>[\s\S]*?<\/noscript>\s*/, '')
-    .replace('</head>', `${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>\n` : ''}${STYLE}\n</head>`)
-    .replace('<div id="root"></div>', `<div id="root"><main class="jc-static">${body}</main>${FOOTER}</div>`);
+    .replace('</head>', () => `${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>\n` : ''}${STYLE}\n</head>`)
+    .replace('<div id="root"></div>', () => `<div id="root"><main class="jc-static">${body}</main>${FOOTER}</div>`);
   // `file`: write to this path under dist instead of <path>/index.html (used for 404.html)
   const out = file ? join(DIST, file) : join(DIST, path, 'index.html');
   if (!file) mkdirSync(join(DIST, path), { recursive: true });
@@ -223,12 +226,17 @@ if (news.length) {
 // ── Static app routes: each gets its own title, description, canonical and intro ──
 const today = new Date().toISOString().slice(0, 10);
 const SECTION_LINKS = `<nav class="jc-nav" style="flex-wrap:wrap"><a href="/">Listen live</a><a href="/hot">Rising Now chart</a><a href="/news">Stories</a><a href="/artists">Artists</a><a href="/new-releases">New releases</a><a href="/dance-videos">Dance videos</a><a href="/games">Games</a><a href="/about">About</a><a href="/contact">Contact</a></nav>`;
+const LISTS = await feedLists();
 for (const [path, seo] of Object.entries(ROUTE_SEO)) {
   if (path === '/') continue; // the root index.html keeps its own tags, FAQ and fallback
+  const list = LISTS[path];
+  const webPage = { '@type': 'WebPage', name: seo.title, description: seo.description, url: SITE_URL + path, isPartOf: { '@type': 'WebSite', name: 'Jersey Club Radio', url: SITE_URL } };
   page({
     path, title: seo.title, description: seo.description, noindex: !!seo.noindex,
-    jsonLd: seo.noindex ? null : { '@context': 'https://schema.org', '@type': 'WebPage', name: seo.title, description: seo.description, url: SITE_URL + path, isPartOf: { '@type': 'WebSite', name: 'Jersey Club Radio', url: SITE_URL } },
-    body: `<h1>${esc(seo.title.split(' | ')[0])}</h1><p>${esc(seo.intro || seo.description)}</p>${SECTION_LINKS}`,
+    jsonLd: seo.noindex ? null : list
+      ? { '@context': 'https://schema.org', ...webPage, '@type': 'CollectionPage', mainEntity: { '@type': 'ItemList', itemListElement: list.items.map((it, i) => ({ '@type': 'ListItem', position: i + 1, url: it.url, name: it.title })) } }
+      : { '@context': 'https://schema.org', ...webPage },
+    body: `<h1>${esc(seo.title.split(' | ')[0])}</h1>${(list ? FEED_ABOUT[path] : [seo.intro || seo.description]).map(p => `<p>${esc(p)}</p>`).join('')}${list ? list.html : ''}${SECTION_LINKS}`,
   });
   if (!seo.noindex) urls.push({ path, lastmod: today, changefreq: path === '/new-releases' || path === '/dance-videos' ? 'daily' : 'monthly' });
 }
@@ -252,6 +260,50 @@ ${p.signatureTracks?.length ? `<h2>Signature tracks</h2><ul>${p.signatureTracks.
 <h2>Sources</h2><ul>${p.sources.map(s => `<li><a href="${esc(s.url)}" rel="noopener">${esc(s.name)}</a></li>`).join('')}</ul>
 <p><small>Profile by <a href="https://robertvanliew.com" rel="author">Robert Van Liew</a> · Last updated ${esc(PROFILES_UPDATED)}</small></p>`;
 const richInline = t => inlineSegments(t).map(s => (s.href ? `<a href="${esc(s.href)}">${esc(s.text)}</a>` : esc(s.text))).join('');
+
+// ── /new-releases and /dance-videos: the live lists, fetched at build time so the HTML
+// carries them (the app loads them with JavaScript). Each is skipped if the API is unreachable.
+async function feedLists() {
+  const lists = {};
+  let base, headers;
+  try {
+    const info = readFileSync('utils/supabase/info.tsx', 'utf8');
+    base = `https://${info.match(/projectId\s*=\s*"([^"]+)"/)[1]}.supabase.co/functions/v1/make-server-715f71b9`;
+    headers = { Authorization: `Bearer ${info.match(/publicAnonKey\s*=\s*"([^"]+)"/)[1]}` };
+  } catch (e) {
+    console.warn(`[prerender] live lists skipped: ${e.message}`);
+    return lists;
+  }
+  const get = async p => {
+    const res = await fetch(base + p, { headers, signal: AbortSignal.timeout(15000) });
+    if (!res.ok) throw new Error(`${p}: ${res.status}`);
+    return res.json();
+  };
+  const day = iso => (iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '');
+  const row = (url, title, by, date) => `<li class="jc-row"><div class="jc-main"><a href="${esc(url)}" rel="noopener"><strong>${esc(title)}</strong></a><br><small>${[by && esc(by), date && day(date)].filter(Boolean).join(', ')}</small></div></li>`;
+
+  try {
+    const tracks = pickNewReleases(await get('/tracks')).map(t => ({
+      url: t.soundcloudUrl || `https://soundcloud.com/search?q=${encodeURIComponent(t.snippet.title)}`,
+      title: cleanTitle(t.snippet.title), by: decodeEntities(t.snippet.channelTitle), date: t.snippet.publishedAt,
+    })).filter(t => t.title);
+    if (tracks.length) lists['/new-releases'] = {
+      items: tracks,
+      html: `<h2>The newest Jersey club tracks</h2><ol>${tracks.map(t => row(t.url, t.title, t.by, t.date)).join('')}</ol><p><a href="/">Play them on Jersey Club Radio</a>, or see which new tracks are gaining the most attention on the <a href="/hot">Rising Now chart</a>.</p>`,
+    };
+  } catch (e) { console.warn(`[prerender] /new-releases list skipped: ${e.message}`); }
+
+  try {
+    const videos = pickDanceVideos((await get('/dance-videos')).videos).map(v => ({
+      url: `https://www.youtube.com/watch?v=${v.videoId}`, title: cleanTitle(v.title), by: decodeEntities(v.channelTitle), date: v.publishedAt,
+    })).filter(v => v.title);
+    if (videos.length) lists['/dance-videos'] = {
+      items: videos,
+      html: `<h2>The latest Jersey club dance videos</h2><ol>${videos.map(v => row(v.url, v.title, v.by, v.date)).join('')}</ol><p>New to the moves? Read the guide to <a href="/jersey-club-dances">Jersey club dances</a>, from the Running Man to the Sexy Walk and the Bunny Hop.</p>`,
+    };
+  } catch (e) { console.warn(`[prerender] /dance-videos list skipped: ${e.message}`); }
+  return lists;
+}
 
 // ── Artist profiles (fetched from the live API at build time; skipped if unreachable) ──
 let artistsBuilt = 0;
@@ -442,8 +494,8 @@ ${artistList.length ? `<h2>Jersey club artists</h2><ul>${artistList.map(a => `<l
 <p>Designed &amp; engineered by <a href="https://robertvanliew.com">Robert Van Liew</a></p>`;
 writeFileSync(join(DIST, 'index.html'), template
   .replace(/<noscript>[\s\S]*?<\/noscript>\s*/, '')
-  .replace('</head>', `${STYLE}\n</head>`)
-  .replace('<div id="root"></div>', `<div id="root"><main class="jc-static">${homeBody}</main>${FOOTER}</div>`));
+  .replace('</head>', () => `${STYLE}\n</head>`)
+  .replace('<div id="root"></div>', () => `<div id="root"><main class="jc-static">${homeBody}</main>${FOOTER}</div>`));
 
 // ── llms.txt: a plain map of the site for AI assistants ──
 const md = s => String(s).replace(/\s+/g, ' ').trim();
